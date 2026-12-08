@@ -7,7 +7,7 @@ import { LikeButton } from "~/routes/event.$eventId._index/LikeButton";
 import { Likes } from "~/routes/event.$eventId._index/Likes";
 import { cn } from "~/utils";
 import { useDialog } from "~/utils/dialogUtils";
-import { getIsVideo, getMediaSizeProps, transformCloudflare } from "~/utils/file.utils";
+import { getIsVideo, getMediaSizeProps } from "~/utils/file.utils";
 
 import { Typography } from "./ui/typography";
 
@@ -111,7 +111,7 @@ export const CloudImageFullscreen = ({
                   loading="eager"
                   className={cn("max-h-screen max-w-full object-contain", isLoaded ? "opacity-100" : "opacity-30")}
                   fetchPriority="high"
-                  src={transformCloudflare(cloudUrl, 2560)}
+                  src={cloudUrl}
                   alt=""
                   {...size}
                   onLoad={() => setLoadedCloudId(cloudImage.cloudId)}
