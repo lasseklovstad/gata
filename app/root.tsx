@@ -20,6 +20,7 @@ import {
    ScrollRestoration,
    isRouteErrorResponse,
    useLoaderData,
+   useRevalidator,
    useRouteLoaderData,
 } from "react-router";
 import { z } from "zod";
@@ -241,6 +242,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             <Typography>{error.data}</Typography>
          </div>
       );
+   } else if (isNetworkError(error)) {
+      // Still report it, so we can see whether these go down
+      Sentry.captureException(error);
+      return <NetworkErrorMessage />;
    } else if (error instanceof Error) {
       // you only want to capture non 404-errors that reach the boundary
       Sentry.captureException(error);
@@ -255,4 +260,26 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
    } else {
       return <Typography variant="h1">Unknown Error</Typography>;
    }
+}
+
+// fetch() rejects with a TypeError when the request never reaches the server, e.g. when iOS
+// suspends the app or the phone has a bad connection. The message differs between browsers.
+function isNetworkError(error: unknown) {
+   return (
+      error instanceof TypeError &&
+      /Load failed|Failed to fetch|NetworkError when attempting to fetch resource/.test(error.message)
+   );
+}
+
+function NetworkErrorMessage() {
+   const { revalidate, state } = useRevalidator();
+   return (
+      <div className="flex flex-col items-start gap-4 p-4">
+         <Typography variant="h1">Fikk ikke kontakt med serveren</Typography>
+         <Typography>Sjekk internettforbindelsen din og prøv igjen.</Typography>
+         <Button onClick={() => void revalidate()} isLoading={state === "loading"}>
+            Prøv igjen
+         </Button>
+      </div>
+   );
 }
