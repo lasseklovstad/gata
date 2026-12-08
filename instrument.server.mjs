@@ -6,4 +6,5 @@ Sentry.init({
    // https://docs.sentry.io/platforms/javascript/guides/react-router/configuration/options/#sendDefaultPii
    sendDefaultPii: true,
    environment: process.env.NODE_ENV,
+   release: process.env.COMMIT_SHA,
 });

@@ -31,7 +31,11 @@ if (viteDevServer) {
    app.use(viteDevServer.middlewares);
 } else {
    // Vite fingerprints its assets so we can cache forever.
-   app.use("/assets", express.static("build/client/assets", { immutable: true, maxAge: "1y" }));
+   // Source maps are for Sentry only, never serve them. They're deleted after upload, but only
+   // when SENTRY_AUTH_TOKEN is set, so builds without a token still have them on disk.
+   app.use("/assets", (req, res, next) => (req.path.endsWith(".map") ? res.sendStatus(404) : next()));
+   // fallthrough: false makes a missing asset (e.g. a deleted .map file) a plain 404 instead of an app page.
+   app.use("/assets", express.static("build/client/assets", { immutable: true, maxAge: "1y", fallthrough: false }));
 }
 
 // Everything else (like favicon.ico) is cached for an hour. You may want to be

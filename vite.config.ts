@@ -22,7 +22,9 @@ export default defineConfig((config) => ({
       noExternal: ["react-easy-crop", "tslib"],
    },
    build: {
-      sourcemap: true,
+      // "hidden": generate maps for Sentry, but leave out the sourceMappingURL comment.
+      // The maps are deleted after upload, so a comment would point to a URL that doesn't exist.
+      sourcemap: "hidden",
    },
    server: {
       port: 3000,
