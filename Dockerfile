@@ -1,6 +1,8 @@
 FROM node:24-bookworm-slim AS base
 
 LABEL fly_launch_runtime="Remix"
+# pnpm 11 ships as a native binary that needs libatomic, which the slim image lacks
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm
 
 # Remix app lives here
