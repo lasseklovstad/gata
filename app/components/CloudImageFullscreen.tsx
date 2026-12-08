@@ -7,7 +7,7 @@ import { LikeButton } from "~/routes/event.$eventId._index/LikeButton";
 import { Likes } from "~/routes/event.$eventId._index/Likes";
 import { cn } from "~/utils";
 import { useDialog } from "~/utils/dialogUtils";
-import { getIsVideo } from "~/utils/file.utils";
+import { getIsVideo, getMediaSizeProps } from "~/utils/file.utils";
 
 import { Typography } from "./ui/typography";
 
@@ -35,6 +35,7 @@ export const CloudImageFullscreen = ({
 }: Props) => {
    const dialog = useDialog({ defaultOpen: true });
    const [loadedCloudId, setLoadedCloudId] = useState<string | null>(null);
+   const size = getMediaSizeProps({ width, height });
    const isLoaded = getIsVideo(cloudImage) || loadedCloudId === cloudImage.cloudId;
 
    return (
@@ -97,7 +98,7 @@ export const CloudImageFullscreen = ({
                <video
                   className={cn("max-h-screen object-contain max-w-full", isLoaded ? "opacity-100" : "opacity-30")}
                   controls
-                  style={{ width, height }}
+                  style={size}
                   loop
                   preload="metadata"
                   playsInline
@@ -112,8 +113,7 @@ export const CloudImageFullscreen = ({
                   fetchPriority="high"
                   src={cloudUrl}
                   alt=""
-                  width={width}
-                  height={height}
+                  {...size}
                   onLoad={() => setLoadedCloudId(cloudImage.cloudId)}
                />
             )}
