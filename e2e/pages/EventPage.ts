@@ -29,7 +29,7 @@ export const EventPage = (page: Page) => {
       await expect(option).toBeVisible();
       const isSelected = (await option.getAttribute("aria-selected")) === "true";
       await option.click();
-      await expect(option).toHaveAttribute("aria-selected", isSelected ? "true" : "false");
+      await expect(option).toHaveAttribute("aria-selected", isSelected ? "false" : "true");
       await page.keyboard.press("Escape");
    };
 

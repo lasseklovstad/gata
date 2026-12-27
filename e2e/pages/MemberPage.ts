@@ -83,6 +83,8 @@ export class MemberPage {
 
       await (isPaid ? hasPaidCheckbox.check() : hasPaidCheckbox.uncheck());
       await this.page.getByRole("button", { name: "Lagre" }).click();
+      // The status only changes once the payment is saved
+      await expect(this.page.getByText(`Status: ${isPaid ? "Betalt" : "Ikke betalt"}`, { exact: true })).toBeVisible();
    }
 
    async changePrimaryUser(name: string) {
