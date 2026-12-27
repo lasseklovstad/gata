@@ -5,8 +5,8 @@ import { z } from "zod";
 
 import { getAllSubscriptions, getSubscriptionByUserId } from "~/.server/db/pushSubscriptions";
 import { getUser, getUsers } from "~/.server/db/user";
+import { sendEmails } from "~/.server/services/email";
 import { sendPushNotification } from "~/.server/services/pushNoticiationService";
-import { sendMail } from "~/.server/services/sendgrid";
 import { Button } from "~/components/ui/button";
 import { NativeSelect } from "~/components/ui/native-select";
 import { getRequiredUser } from "~/utils/auth.server";
@@ -35,14 +35,19 @@ export const action = async ({ request }: Route.ActionArgs) => {
    } else if (intent === "email-test") {
       const userId = z.string().parse(formData.get("user"));
       const user = await getUser(userId);
-      await sendMail({
-         html: `
+      const ok = await sendEmails([
+         {
+            html: `
       <h1>Dette er en test</h1>
       <p>Hvis du ser denne mail kan du ignorere den!</p>
       `,
-         to: [{ email: user.primaryUser.email }],
-         subject: "Dette er en test",
-      });
+            to: user.primaryUser.email,
+            subject: "Dette er en test",
+         },
+      ]);
+      if (!ok) {
+         throw new Error("Failed to send test email");
+      }
    } else if (intent === "pwa-test") {
       const userId = z.string().parse(formData.get("user"));
       const subscriptions = await getSubscriptionByUserId(userId);
