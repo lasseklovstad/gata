@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Area } from "react-easy-crop";
-import { Form, href, Link, useFetcher } from "react-router";
+import { href, Link, useFetcher } from "react-router";
 
 import type { User } from "~/.server/db/user";
 import type { action } from "~/root";
@@ -94,6 +94,9 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
                         <DropdownMenuItem onClick={editProfileDialog.open}>Rediger profil</DropdownMenuItem>
                      ) : null}
                      <DropdownMenuItem asChild>
+                        <Link to={href("/login/password")}>Endre passord</Link>
+                     </DropdownMenuItem>
+                     <DropdownMenuItem asChild>
                         <Link to="/logout">Logg ut</Link>
                      </DropdownMenuItem>
                      <DropdownMenuItem asChild>
@@ -105,9 +108,9 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
             </>
          )}
          {!isAuthenticated && (
-            <Form method="POST" action="/login">
-               <Button type="submit">Logg inn</Button>
-            </Form>
+            <Button as={Link} to={href("/login")}>
+               Logg inn
+            </Button>
          )}
          {loggedInUser ? (
             <Dialog ref={editProfileDialog.dialogRef}>

@@ -3,7 +3,10 @@ import { and, count, desc, eq, inArray, isNull, notInArray, or, sql } from "driz
 import { db } from "db/config.server";
 import { contingent, externalUser, responsibilityYear, role, user, userRoles } from "db/schema";
 import type { Auth0User } from "~/types/Auth0User";
+import { normalizeEmail } from "~/utils/emailUtils";
 import { RoleName } from "~/utils/roleUtils";
+
+import { deletePassword } from "./password";
 
 export type User = Awaited<ReturnType<typeof getUser>>;
 
@@ -64,6 +67,28 @@ export const getUsers = () => {
 
 export const getNotMemberUsers = () => {
    return db.query.externalUser.findMany({ where: isNull(externalUser.userId) });
+};
+
+const getExternalUsersByEmail = (email: string) => {
+   return db.query.externalUser.findMany({
+      where: eq(sql`lower(${externalUser.email})`, normalizeEmail(email)),
+      with: { user: { columns: { primaryExternalUserId: true } } },
+      orderBy: desc(externalUser.lastSeen),
+   });
+};
+
+/**
+ * Finds who to log in as when someone has proven that they own an email.
+ * The same email can belong to several external users, e.g. from both Google and Auth0.
+ * @returns undefined for a new email, "conflict" if the email leads to different users
+ */
+export const findExternalUserForLogin = async (email: string) => {
+   const externalUsers = await getExternalUsersByEmail(email);
+   const linked = externalUsers.filter((externalUser) => externalUser.userId !== null);
+   if (new Set(linked.map((externalUser) => externalUser.userId)).size > 1) {
+      return "conflict";
+   }
+   return linked.find(({ id, user }) => id === user?.primaryExternalUserId) ?? linked.at(0) ?? externalUsers.at(0);
 };
 
 export const deleteUser = async (userId: string) => {
@@ -159,7 +184,10 @@ export const updatePrimaryEmail = async (userId: string, primaryExternalUserId: 
 };
 
 export const deleteExternalUser = async (externalUserId: string) => {
-   await db.delete(externalUser).where(eq(externalUser.id, externalUserId));
+   const deleted = (await db.delete(externalUser).where(eq(externalUser.id, externalUserId)).returning()).at(0);
+   if (deleted && (await getExternalUsersByEmail(deleted.email)).length === 0) {
+      await deletePassword(deleted.email);
+   }
 };
 
 export const getSubscribedUsers = async () => {

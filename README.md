@@ -13,7 +13,15 @@
 # Testing push notifications on iOS local
 Expose appen: https://dashboard.ngrok.com/get-started/setup/windows. Bytt AUTH0_CALLBACK i `.env` til https://1da4-178-232-121-255.ngrok-free.app/callback. Sjekk at den urlen ligger inne i allowed callbacks i auth0 dashboard.
 
-# Autentisering med Auth0
+# Innlogging
+
+Medlemmer logger inn med Google, eller med e-post og enten engangskode eller passord. I `development` skrives koden til konsollen, så du trenger ikke Resend lokalt.
+
+Google-knappen vises når `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` og `GOOGLE_CALLBACK` er satt. Adressen i `GOOGLE_CALLBACK` må ligge under "Authorized redirect URIs" i Google Cloud.
+
+`AUTH0_COOKIE_SECRET` signerer sesjonene for alle innloggingsmetodene. Bytter du den, blir alle logget ut.
+
+## Auth0 (gammel innlogging, skal fjernes)
 
 Google app er registrert her: https://console.cloud.google.com/
 Facebook app er registrert her: https://developers.facebook.com/apps/406253220837238/settings/basic/

@@ -2,18 +2,32 @@ import { createCookie, createCookieSessionStorage, redirect } from "react-router
 import { Authenticator } from "remix-auth";
 import { Auth0Strategy } from "remix-auth-auth0";
 
-import { getOptionalUserFromExternalUserId } from "~/.server/db/user";
+import {
+   getNumberOfAdmins,
+   getOptionalUserFromExternalUserId,
+   insertOrUpdateExternalUser,
+   insertUser,
+} from "~/.server/db/user";
 import type { Auth0User } from "~/types/Auth0User";
 
-import type { RoleName } from "./roleUtils";
+import { normalizeEmail } from "./emailUtils";
+import { RoleName } from "./roleUtils";
 
 type UserPreference = {
    loginPath: string;
 };
 
-const userPreferences = createCookie("user_pref", { maxAge: 120 });
+const userPreferences = createCookie("user_pref", { maxAge: 60 * 60, httpOnly: true, sameSite: "lax", path: "/" });
 
-export const sessionStorage = createCookieSessionStorage<{ user: Auth0User }>({
+type SessionData = {
+   user: Auth0User;
+   /** Missing for Auth0, and for sessions from before the other methods existed */
+   loginMethod?: "email" | "google";
+   /** Set when the person typed a code from their email, which lets them choose a password for a while */
+   verifiedEmail?: { email: string; verifiedAt: number };
+};
+
+export const sessionStorage = createCookieSessionStorage<SessionData>({
    cookie: {
       name: "_remix_session",
       sameSite: "lax",
@@ -93,7 +107,9 @@ export const getRequiredUser = async (request: Request, requiredRoles?: RoleName
    if (!user) {
       // Save pathname for when the user comes back
       const headers = {
-         "Set-Cookie": await userPreferences.serialize({ loginPath: url.pathname } satisfies UserPreference),
+         "Set-Cookie": await userPreferences.serialize({
+            loginPath: url.pathname + url.search,
+         } satisfies UserPreference),
       };
       throw redirect("/login", { headers });
    }
@@ -110,9 +126,74 @@ export const getRequiredUser = async (request: Request, requiredRoles?: RoleName
    return user;
 };
 
-export const getSessionLoginPath = async (request: Request) => {
-   const cookieHeader = request.headers.get("Cookie");
-   const userPreference = (await userPreferences.parse(cookieHeader)) as UserPreference | null;
+const getSessionLoginPath = async (request: Request) => {
+   const userPreference = (await userPreferences.parse(request.headers.get("Cookie"))) as UserPreference | null;
    const path = userPreference?.loginPath;
-   return path;
+   // Browsers read "//example.com" as another site
+   return path && /^\/(?![/\\])/.test(path) ? path : "/home";
 };
+
+/** Sends the person back to the page they came from before they had to log in */
+const redirectToLoginPath = async (request: Request, headers: Headers) => {
+   headers.append("Set-Cookie", await userPreferences.serialize(null, { maxAge: 0 }));
+   return redirect(await getSessionLoginPath(request), { headers });
+};
+
+type LogInOptions = {
+   method?: SessionData["loginMethod"];
+   hasTypedCode?: boolean;
+   shouldChoosePassword?: boolean;
+};
+
+export const logIn = async (
+   request: Request,
+   user: Auth0User,
+   { method, hasTypedCode, shouldChoosePassword }: LogInOptions = {}
+) => {
+   const [externalUser] = await insertOrUpdateExternalUser(user);
+   if (process.env.MAKE_FIRST_USER_ADMIN === "true") {
+      const [{ count }] = await getNumberOfAdmins();
+      if (count === 0) {
+         await insertUser(externalUser.id, RoleName.Admin);
+      }
+   }
+   const session = await sessionStorage.getSession(request.headers.get("Cookie"));
+   session.set("user", user);
+   session.set("loginMethod", method);
+   session.set("verifiedEmail", hasTypedCode ? { email: user.email, verifiedAt: Date.now() } : undefined);
+   const headers = new Headers({ "Set-Cookie": await sessionStorage.commitSession(session) });
+   return shouldChoosePassword ? redirect("/login/password", { headers }) : redirectToLoginPath(request, headers);
+};
+
+const VERIFIED_EMAIL_MINUTES = 15;
+
+/** @returns the email the person can choose a password for, if they recently typed a code sent to it */
+export const getRecentlyVerifiedEmail = async (request: Request) => {
+   const session = await sessionStorage.getSession(request.headers.get("Cookie"));
+   const verified = session.get("verifiedEmail");
+   const isRecent = verified && Date.now() - verified.verifiedAt < VERIFIED_EMAIL_MINUTES * 60 * 1000;
+   return isRecent ? normalizeEmail(verified.email) : undefined;
+};
+
+export const finishChoosingPassword = async (request: Request) => {
+   const session = await sessionStorage.getSession(request.headers.get("Cookie"));
+   session.unset("verifiedEmail");
+   return redirectToLoginPath(request, new Headers({ "Set-Cookie": await sessionStorage.commitSession(session) }));
+};
+
+type PendingCode = { id: string; email: string; shouldChoosePassword: boolean };
+
+const pendingCodeCookie = createCookie("login_code", {
+   httpOnly: true,
+   sameSite: "lax",
+   path: "/",
+   secure: process.env.NODE_ENV === "production",
+   secrets: [process.env.AUTH0_COOKIE_SECRET],
+   maxAge: 60 * 60,
+});
+
+export const getPendingCode = async (request: Request) =>
+   (await pendingCodeCookie.parse(request.headers.get("Cookie"))) as PendingCode | null;
+
+export const redirectToCodePage = async (pendingCode: PendingCode) =>
+   redirect("/login/code", { headers: { "Set-Cookie": await pendingCodeCookie.serialize(pendingCode) } });

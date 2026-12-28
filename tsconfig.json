@@ -9,6 +9,7 @@
     "eslint.config.js",
     "postcss.config.cjs",
     "*.mjs",
+    "e2e/mailbox.mjs",
     "launch-webkit.js",
     "public/sw.js",
     ".react-router/types/**/*",

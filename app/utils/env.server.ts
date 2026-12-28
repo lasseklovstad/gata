@@ -18,6 +18,10 @@ const schema = z.object({
    AUTH0_CLIENT_SECRET: z.string(),
    AUTH0_COOKIE_SECRET: z.string(),
    AUTH0_CALLBACK: z.string(),
+   // Google login. The button is hidden until all three are set.
+   GOOGLE_CLIENT_ID: z.string().optional(),
+   GOOGLE_CLIENT_SECRET: z.string().optional(),
+   GOOGLE_CALLBACK: z.string().optional(),
    //Versioning
    COMMIT_SHA: z.string().optional(),
    // Blob storage for uploading files

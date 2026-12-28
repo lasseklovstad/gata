@@ -12,6 +12,7 @@ destination = "/data"
 [env]
 DEFAULT_CONTINGENT_SIZE= "600"
 AUTH0_CALLBACK= "https://gataersamla.no/callback"
+GOOGLE_CALLBACK= "https://gataersamla.no/login/google-callback"
 
 [[services]]
 internal_port = 3000
