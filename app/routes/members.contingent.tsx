@@ -2,7 +2,7 @@ import { useFetcher, useNavigate } from "react-router";
 
 import { getContingentInfo } from "~/.server/db/contigent";
 import { getUsersThatHasNotPaidContingent } from "~/.server/db/user";
-import { sendMail } from "~/.server/services/sendgrid";
+import { sendEmails } from "~/.server/services/email";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogFooter, DialogHeading } from "~/components/ui/dialog";
 import { getRequiredUser } from "~/utils/auth.server";
@@ -28,20 +28,18 @@ export const action = async ({ request }: Route.ActionArgs) => {
    const { size, bank } = getContingentInfo();
    const usersNotPaid = await getUsersThatHasNotPaidContingent(today.getFullYear());
    const url = new URL(request.url);
-   await Promise.all(
-      usersNotPaid.map((user) =>
-         sendMail({
-            html: `
+   const ok = await sendEmails(
+      usersNotPaid.map((user) => ({
+         html: `
       <h1>Betal kontigent</h1>
       <p>Du har ikke betalt kontigenten på ${user.amount ?? size}kr til ${bank}!</p>
       <p>Se det på ${url.origin}</p>
       `,
-            to: [{ email: user.email }],
-            subject: `Du har ikke betalt Gata-kontigenten for ${today.getFullYear()}!`,
-         })
-      )
+         to: user.email,
+         subject: `Du har ikke betalt Gata-kontigenten for ${today.getFullYear()}!`,
+      }))
    );
-   return { ok: true, emails: usersNotPaid.map((user) => user.email) };
+   return { ok, emails: usersNotPaid.map((user) => user.email) };
 };
 
 export default function ConfirmDelete({ loaderData: { usersNotPaid, contingentInfo } }: Route.ComponentProps) {
@@ -50,7 +48,7 @@ export default function ConfirmDelete({ loaderData: { usersNotPaid, contingentIn
    const navigate = useNavigate();
    const onClose = () => void navigate("..");
 
-   if (fetcher.data) {
+   if (fetcher.data?.ok) {
       return (
          <Dialog ref={dialogRef}>
             <DialogHeading>Vellykket</DialogHeading>
@@ -76,6 +74,11 @@ export default function ConfirmDelete({ loaderData: { usersNotPaid, contingentIn
                   </li>
                ))}
             </ul>
+            {fetcher.data?.ok === false && (
+               <p role="alert" className="text-destructive">
+                  Kunne ikke sende e-post. Prøv igjen senere.
+               </p>
+            )}
             <DialogFooter>
                <Button type="submit" isLoading={fetcher.state !== "idle"}>
                   Jeg er sikker

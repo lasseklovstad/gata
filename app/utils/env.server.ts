@@ -6,7 +6,7 @@ const schema = z.object({
    DEFAULT_CONTINGENT_SIZE: z.string(),
    CONTINGENT_BANK: z.string(),
    MAKE_FIRST_USER_ADMIN: z.string().optional(),
-   SENDGRID_API_KEY: z.string(),
+   RESEND_API_KEY: z.string(),
    PWA_PUBLIC_KEY: z.string(),
    PWA_PRIVATE_KEY: z.string(),
    IMAGE_DIR: z.string(),

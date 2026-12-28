@@ -89,7 +89,7 @@ jobs:
       CLOUDINARY_API_SECRET: "xxx"
       CLOUDINARY_API_KEY: "xxx"
       CLOUDINARY_NAME: "xxx"
-      SENDGRID_API_KEY: "xxx"
+      RESEND_API_KEY: "xxx"
       PWA_PUBLIC_KEY: "xxx"
       PWA_PRIVATE_KEY: "xxx"
       IMAGE_DIR: "/data"

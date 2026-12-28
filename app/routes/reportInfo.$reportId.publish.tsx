@@ -2,7 +2,7 @@ import { useFetcher, useNavigate } from "react-router";
 
 import { getReport } from "~/.server/db/report";
 import { getSubscribedUsers } from "~/.server/db/user";
-import { sendMail } from "~/.server/services/sendgrid";
+import { sendEmails } from "~/.server/services/email";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogFooter, DialogHeading } from "~/components/ui/dialog";
 import { getRequiredUser } from "~/utils/auth.server";
@@ -21,8 +21,8 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
    await getRequiredUser(request);
    const [reportEmails, report] = await Promise.all([getSubscribedUsers(), getReport(params.reportId)]);
    const url = new URL(request.url);
-   await sendMail({
-      html: `
+   const subject = `Nytt fra Gata! ${report.title}`;
+   const html = `
       <h1>Nytt fra Gata</h1>
       <p>Det har kommet en oppdatering på ${url.origin}!</p>
       <h2>${report.title}</h2>
@@ -30,11 +30,9 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       <p>
          <a href='${url.origin}/reportInfo/${report.id}'>Trykk her for å lese hele saken!</a>
       </p>
-      `,
-      to: reportEmails.map((user) => ({ email: user.email })),
-      subject: `Nytt fra Gata! ${report.title}`,
-   });
-   return { ok: true, emails: reportEmails.map((user) => user.email) };
+      `;
+   const ok = await sendEmails(reportEmails.map((user) => ({ to: user.email, subject, html })));
+   return { ok, emails: reportEmails.map((user) => user.email) };
 };
 
 export default function PublishReport({ loaderData: { reportEmails } }: Route.ComponentProps) {
@@ -43,7 +41,7 @@ export default function PublishReport({ loaderData: { reportEmails } }: Route.Co
    const navigate = useNavigate();
    const onClose = () => void navigate("..");
 
-   if (fetcher.data) {
+   if (fetcher.data?.ok) {
       return (
          <Dialog ref={dialogRef}>
             <DialogHeading>Vellykket</DialogHeading>
@@ -62,6 +60,11 @@ export default function PublishReport({ loaderData: { reportEmails } }: Route.Co
          <fetcher.Form method="POST">
             <DialogHeading>Er du sikker?</DialogHeading>
             Er du sikker du vil sende e-post til disse brukerne: {reportEmails.map((user) => user.email).join(", ")}?
+            {fetcher.data?.ok === false && (
+               <p role="alert" className="text-destructive">
+                  Kunne ikke sende e-post. Prøv igjen senere.
+               </p>
+            )}
             <DialogFooter>
                <Button type="submit" isLoading={fetcher.state !== "idle"}>
                   Jeg er sikker
