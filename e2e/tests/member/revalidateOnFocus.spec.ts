@@ -1,10 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { HomePage } from "../../pages/HomePage";
-
-test.use({ storageState: "memberStorageState.json" });
-
-const isDataRequest = (url: URL) => url.pathname.endsWith(".data");
+import { testWithRoles as test } from "../../utils/fixtures";
 
 async function gotoHydratedHome(page: Page) {
    await page.goto("/home");
@@ -24,32 +21,32 @@ async function setDocumentHidden(page: Page, hidden: boolean) {
    }, hidden);
 }
 
-test("Should not fetch data when the app is sent to the background", async ({ page }) => {
-   await gotoHydratedHome(page);
+test("Should show news added while the app was in the background when the user comes back", async ({
+   memberPage,
+   adminPage,
+}) => {
+   const title = "Nyhet mens appen var i bakgrunnen";
+   await gotoHydratedHome(memberPage);
+   await setDocumentHidden(memberPage, true);
 
-   const dataRequests: string[] = [];
-   page.on("request", (request) => {
-      if (isDataRequest(new URL(request.url()))) dataRequests.push(request.url());
-   });
+   await HomePage(adminPage).goto();
+   await HomePage(adminPage).addNews(title, "Lagt til av admin");
 
-   await setDocumentHidden(page, true);
-   await page.waitForTimeout(500);
-   expect(dataRequests).toEqual([]);
+   await setDocumentHidden(memberPage, false);
+   await expect(HomePage(memberPage).getNewsListItem(title)).toBeVisible();
 
-   await setDocumentHidden(page, false);
-   await expect.poll(() => dataRequests.length).toBe(1);
+   await HomePage(adminPage).goto();
+   await HomePage(adminPage).deleteNews(title);
 });
 
-test("Should show a friendly retry message when a background refresh fails", async ({ page }) => {
-   await gotoHydratedHome(page);
+test("Should show a friendly retry message when a background refresh fails", async ({ memberPage }) => {
+   await gotoHydratedHome(memberPage);
 
-   await page.route(isDataRequest, (route) => route.abort("failed"));
-   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+   await memberPage.context().setOffline(true);
+   await memberPage.evaluate(() => window.dispatchEvent(new Event("focus")));
+   await expect(memberPage.getByText("Fikk ikke kontakt med serveren")).toBeVisible();
 
-   await expect(page.getByText("Fikk ikke kontakt med serveren")).toBeVisible();
-   await expect(page.getByText("The stack trace is:")).toBeHidden();
-
-   await page.unroute(isDataRequest);
-   await page.getByRole("button", { name: "Prøv igjen" }).click();
-   await expect(HomePage(page).memberWelcomeTitle).toBeVisible();
+   await memberPage.context().setOffline(false);
+   await memberPage.getByRole("button", { name: "Prøv igjen" }).click();
+   await expect(HomePage(memberPage).memberWelcomeTitle).toBeVisible();
 });

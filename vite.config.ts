@@ -45,6 +45,7 @@ export default defineConfig((config) => ({
       maxWorkers: 1,
       env: {
          APP_DATABASE_URL: "sqlite_test.db",
+         RESEND_API_KEY: "test_key",
       },
    },
 }));

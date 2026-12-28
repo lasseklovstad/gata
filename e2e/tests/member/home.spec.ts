@@ -1,22 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
 
 import { GataHeader } from "../../pages/GataHeader";
 import { HomePage } from "../../pages/HomePage";
 
 test.use({ storageState: "memberStorageState.json" });
 
-test("Should show the news", async ({ page }) => {
-   await page.goto("/");
-   const homePage = HomePage(page);
-   await expect(homePage.memberWelcomeTitle).toBeVisible();
-});
-
-test("Should add news", async ({ page }) => {
+test("Should show added news on the home page", async ({ page }) => {
    await page.goto("/");
    const homePage = HomePage(page);
    const header = new GataHeader(page);
-   await homePage.addNews("Automatisk test", "Playwright er brukt til å lage denne nyheten");
+   const title = "Automatisk test";
+   const content = "Playwright er brukt til å lage denne nyheten";
+   await homePage.addNews(title, "Beskrivelse");
+   await homePage.documentPage.editContent(content);
    await header.homeLink.click();
-   await expect(homePage.newsList).toBeVisible();
-   await homePage.deleteAllNews();
+   await homePage.assertNewsHasContent(title, content);
+   await homePage.deleteNews(title);
 });
