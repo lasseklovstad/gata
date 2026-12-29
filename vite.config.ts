@@ -31,7 +31,8 @@ export default defineConfig((config) => ({
    },
    plugins: [
       tailwindcss(),
-      reactRouter(),
+      // Its resolve conditions make Node load files in Sentry's dependencies that it can't run
+      process.env.VITEST ? undefined : reactRouter(),
       tsconfigPaths(),
       process.env.NODE_ENV === "development" ? checker({ typescript: true }) : undefined,
       process.env.SENTRY_AUTH_TOKEN ? sentryReactRouter(sentryConfig, config) : undefined,

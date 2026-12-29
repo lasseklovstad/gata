@@ -1,3 +1,4 @@
+import { setUser } from "@sentry/react-router";
 import { createCookie, createCookieSessionStorage, redirect } from "react-router";
 
 import { PENDING_CODE_MINUTES } from "~/.server/db/loginCode";
@@ -63,6 +64,7 @@ export const getRequiredUser = async (request: Request, requiredRoles?: RoleName
       };
       throw redirect("/login", { headers });
    }
+   setUser({ id: user.id });
 
    if (requiredRoles) {
       requiredRoles.forEach((role) => {
