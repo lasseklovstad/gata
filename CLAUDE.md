@@ -1,7 +1,22 @@
+# Starting a new task
+
+Work in a new worktree with its own branch from the latest `main`, so other checkouts are left alone. From the main checkout:
+
+```sh
+git fetch origin
+git worktree add --no-track -b <branch> ../gata-<name> origin/main
+cd ../gata-<name> && pnpm install --frozen-lockfile
+```
+
+- No `pnpm` on the PATH? Use `corepack pnpm`.
+- `.env` is not included. To run the app or e2e, copy it from another checkout or start from `.env.example`.
+- If port 3000 is taken by something you didn't start, set `PORT` and `PLAYWRIGHT_BASE_URL` to a free port instead of stopping it.
+- When the branch is merged: `git worktree remove ../gata-<name>`.
+
 # Verifying a change
 
 - Always: `pnpm typecheck` and `pnpm lint`. Server/DB logic: `pnpm test:ci <path>` (vitest against a real SQLite DB, don't mock it).
-- Routes/UI: e2e against a production build (rebuild after every change, stop anything on :3000 first):
+- Routes/UI: e2e against a production build (rebuild after every change, and stop your own old server first):
   `pnpm build && SKIP_SETUP=true NODE_ENV=production pnpm exec playwright test e2e/tests/<role>`
 - Full e2e on a fresh DB: `pnpm build && rm -f sqlite.db *StorageState.json && NODE_ENV=production pnpm exec playwright test`
 
