@@ -127,6 +127,9 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    const loggedInUser = sessionUser
       ? (await getOptionalUserFromExternalUserId(sessionUser.id)) || undefined
       : undefined;
+   if (loggedInUser) {
+      Sentry.setUser({ id: loggedInUser.id });
+   }
 
    return {
       sessionUser,
@@ -188,6 +191,12 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
 export default function App({ loaderData: { sessionUser, loggedInUser, ENV } }: Route.ComponentProps) {
    useRevalidateOnFocus();
+
+   const userId = loggedInUser?.id;
+   useEffect(() => {
+      // Only the id, so Sentry doesn't get names or emails. Cleared on logout.
+      Sentry.setUser(userId ? { id: userId } : null);
+   }, [userId]);
 
    return (
       <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY}>
