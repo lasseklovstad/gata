@@ -46,6 +46,7 @@ export default defineConfig((config) => ({
       env: {
          APP_DATABASE_URL: "sqlite_test.db",
          RESEND_API_KEY: "test_key",
+         AUTH0_COOKIE_SECRET: "test_secret",
       },
    },
 }));

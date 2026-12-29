@@ -14,6 +14,7 @@ test-results
 playwright-report
 playwright/.cache/
 *StorageState.json
+e2e-mailbox.jsonl
 sqlite*.db
 sqlite*.db-journal
 /data

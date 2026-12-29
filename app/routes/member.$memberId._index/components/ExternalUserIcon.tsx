@@ -1,3 +1,5 @@
+import { Mail } from "lucide-react";
+
 import type { ExternalUser } from "db/schema";
 
 type ExternalUserIconProps = {
@@ -9,6 +11,7 @@ type ExternalUserIconProps = {
 export const ExternalUserIcon = ({ user }: ExternalUserIconProps) => {
    return (
       <>
+         {user.id.startsWith("email|") && <Mail className="h-6 w-6 shrink-0" role="img" aria-label="E-post" />}
          {user.id.includes("facebook") && (
             <svg
                className="h-6 w-6 shrink-0"

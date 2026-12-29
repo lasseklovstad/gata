@@ -25,6 +25,27 @@ export const externalUser = sqliteTable("external_user", {
 
 export type ExternalUser = typeof externalUser.$inferSelect;
 
+/**
+ * One-time codes sent by email. Several can be active for the same email, since each
+ * one belongs to the browser that asked for it.
+ */
+export const loginCode = sqliteTable("login_code", {
+   id: text("id").primaryKey(),
+   email: text("email").notNull(),
+   codeHash: text("code_hash").notNull(),
+   expiresAt: integer("expires_at").notNull(),
+   attempts: integer("attempts").notNull().default(0),
+});
+
+/**
+ * Kept apart from external_user, because external users are sent to the browser.
+ * Keyed by lower case email, so it doesn't depend on which external user the email leads to.
+ */
+export const passwordCredential = sqliteTable("password_credential", {
+   email: text("email").primaryKey(),
+   passwordHash: text("password_hash").notNull(),
+});
+
 export const role = sqliteTable("gata_role", {
    id: text("id")
       .primaryKey()

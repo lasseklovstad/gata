@@ -11,14 +11,13 @@
 4. Start tests `npx playwright test`
 
 # Testing push notifications on iOS local
-Expose appen: https://dashboard.ngrok.com/get-started/setup/windows. Bytt AUTH0_CALLBACK i `.env` til https://1da4-178-232-121-255.ngrok-free.app/callback. Sjekk at den urlen ligger inne i allowed callbacks i auth0 dashboard.
+Expose appen: https://dashboard.ngrok.com/get-started/setup/windows.
 
-# Autentisering med Auth0
+# Innlogging
 
-Google app er registrert her: https://console.cloud.google.com/
-Facebook app er registrert her: https://developers.facebook.com/apps/406253220837238/settings/basic/
+Medlemmer logger inn med e-post og enten engangskode eller passord. I `development` skrives koden til konsollen, så du trenger ikke Resend lokalt.
 
-Administrer Auth0 her https://manage.auth0.com/ og log inn med github konto.
+`AUTH0_COOKIE_SECRET` signerer sesjonene. Bytter du den, blir alle logget ut. Navnet er fra da Auth0 tok seg av innloggingen.
 
 Domene er registrert på domeneshop: https://domene.shop/admin
 

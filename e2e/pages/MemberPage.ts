@@ -73,7 +73,7 @@ export class MemberPage {
    async linkUser(name: string) {
       await expect(this.linkUserSelect).toBeVisible();
       await this.linkUserSelect.fill(name);
-      await this.page.getByRole("option", { name: "Auth0 " + name, exact: true }).click();
+      await this.page.getByRole("option", { name: "E-post " + name, exact: true }).click();
       await expect(this.getRemoveLinkedUserButton(name)).toBeVisible();
    }
 
@@ -89,7 +89,7 @@ export class MemberPage {
 
    async changePrimaryUser(name: string) {
       await this.primaryUserSelect.click();
-      await this.page.getByRole("option", { name: "Auth0 " + name, exact: true }).click();
+      await this.page.getByRole("option", { name: "E-post " + name, exact: true }).click();
       await expect(this.getRemoveLinkedUserButton(name)).toBeHidden();
    }
 
@@ -142,6 +142,13 @@ export class MemberPage {
    async addRole(role: Role) {
       await this.getAddRoleButton(role).click();
       await expect(this.getRemoveRoleButton(role)).toBeVisible();
+   }
+
+   async addRoleIfMissing(role: Role) {
+      await expect(this.getAddRoleButton(role).or(this.getRemoveRoleButton(role))).toBeVisible();
+      if (await this.getAddRoleButton(role).isVisible()) {
+         await this.addRole(role);
+      }
    }
 
    async removeRole(role: Role) {

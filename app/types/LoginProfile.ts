@@ -1,4 +1,4 @@
-export type Auth0User = {
+export type LoginProfile = {
    email: string;
    id: string;
    name: string | undefined;

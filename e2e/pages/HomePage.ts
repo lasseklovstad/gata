@@ -92,9 +92,11 @@ export const HomePage = (page: Page) => {
       const items = listEvents.getByRole("listitem");
       const count = await items.count();
       const eventPage = EventPage(page);
-      for (let i = count - 2; i >= 0; i--) {
+      for (let i = count - 1; i >= 0; i--) {
          await items.nth(i).getByRole("link").click();
          await eventPage.deleteEvent();
+         await expect(memberWelcomeTitle).toBeVisible();
+         await expect(items).toHaveCount(i);
       }
    }
 

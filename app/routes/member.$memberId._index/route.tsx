@@ -71,7 +71,10 @@ export const action = async ({ request, params: { memberId } }: Route.ActionArgs
          return { ok: true };
       }
       case memberIntent.updatePrimaryUserEmail: {
-         await updatePrimaryEmail(memberId, form.primaryUserEmail);
+         requireAdminRole(loggedInUser);
+         if (!(await updatePrimaryEmail(memberId, form.primaryUserEmail))) {
+            throw badRequest("E-posten er ikke knyttet til medlemmet");
+         }
          return { ok: true };
       }
    }

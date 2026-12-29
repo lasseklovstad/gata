@@ -75,11 +75,6 @@ jobs:
   playwright:
     runs-on: ubuntu-latest
     env:
-      AUTH0_DOMAIN: "gataersamla.eu.auth0.com"
-      AUTH0_CLIENT_ID: ${{secrets.AUTH0_CLIENT_ID}}
-      AUTH0_CLIENT_SECRET: ${{secrets.AUTH0_CLIENT_SECRET}}
-      AUTH0_AUDIENCE: "https://gataersamla.no"
-      AUTH0_CALLBACK: "http://localhost:3000/callback"
       SENTRY_DSN: "xxx"
       AUTH0_COOKIE_SECRET: "s3cret"
       APP_DATABASE_URL: "./sqlite.db"

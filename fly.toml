@@ -11,7 +11,6 @@ destination = "/data"
 
 [env]
 DEFAULT_CONTINGENT_SIZE= "600"
-AUTH0_CALLBACK= "https://gataersamla.no/callback"
 
 [[services]]
 internal_port = 3000

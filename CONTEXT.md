@@ -1,6 +1,6 @@
 # Gata
 
-Members' site for "gata" — a community of people. Members authenticate through Auth0; a domain **User** can be linked to one or more **External Users** (Auth0 identities).
+Members' site for "gata" — a community of people. Members log in with an email and either a one-time code or a password. A domain **User** can be linked to one or more **External Users** (login identities).
 
 ## Language
 
@@ -9,7 +9,7 @@ The domain-level person in gata (table `gata_user`). Carries roles, contingents,
 _Avoid_: Account, member (member is a role a User can have).
 
 **External User**:
-An Auth0 identity (table `external_user`). One **User** can have several. The one stored in the session is the identity the person authenticated with.
+A login identity (table `external_user`). The id prefix says where it came from: `email|`, or `google-oauth2|`, `facebook|` and `auth0|` from when Auth0 handled all logins. One **User** can have several. The one stored in the session is the identity the person authenticated with.
 _Avoid_: Auth0 user (only in code comments referencing the provider).
 
 **Last active** (`lastSeen` in code):

@@ -60,8 +60,6 @@
     "react-easy-crop": "^5.5.7",
     "react-map-gl": "^8.1.1",
     "react-router": "7.18.0",
-    "remix-auth": "4.2.0",
-    "remix-auth-auth0": "2.2.0",
     "remix-utils": "9.3.1",
     "slate": "0.124.1",
     "slate-dom": "0.124.1",

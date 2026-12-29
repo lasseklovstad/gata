@@ -2,8 +2,11 @@ import { and, count, desc, eq, inArray, isNull, notInArray, or, sql } from "driz
 
 import { db } from "db/config.server";
 import { contingent, externalUser, responsibilityYear, role, user, userRoles } from "db/schema";
-import type { Auth0User } from "~/types/Auth0User";
+import type { LoginProfile } from "~/types/LoginProfile";
+import { normalizeEmail } from "~/utils/emailUtils";
 import { RoleName } from "~/utils/roleUtils";
+
+import { deletePassword } from "./password";
 
 export type User = Awaited<ReturnType<typeof getUser>>;
 
@@ -66,6 +69,28 @@ export const getNotMemberUsers = () => {
    return db.query.externalUser.findMany({ where: isNull(externalUser.userId) });
 };
 
+const getExternalUsersByEmail = (email: string) => {
+   return db.query.externalUser.findMany({
+      where: eq(sql`lower(${externalUser.email})`, normalizeEmail(email)),
+      with: { user: { columns: { primaryExternalUserId: true } } },
+      orderBy: desc(externalUser.lastSeen),
+   });
+};
+
+/**
+ * Finds who to log in as when someone has proven that they own an email.
+ * The same email can belong to several external users, e.g. from when members could log in with both Google and Facebook.
+ * @returns undefined for a new email, "conflict" if the email leads to different users
+ */
+export const findExternalUserForLogin = async (email: string) => {
+   const externalUsers = await getExternalUsersByEmail(email);
+   const linked = externalUsers.filter((externalUser) => externalUser.userId !== null);
+   if (new Set(linked.map((externalUser) => externalUser.userId)).size > 1) {
+      return "conflict";
+   }
+   return linked.find(({ id, user }) => id === user?.primaryExternalUserId) ?? linked.at(0) ?? externalUsers.at(0);
+};
+
 export const deleteUser = async (userId: string) => {
    await db.delete(user).where(eq(user.id, userId));
 };
@@ -83,7 +108,7 @@ export const getResponsibilityYears = (userId: string) => {
    });
 };
 
-export const insertOrUpdateExternalUser = async ({ email, id, name, photo }: Auth0User) => {
+export const insertOrUpdateExternalUser = async ({ email, id, name, photo }: LoginProfile) => {
    const values = {
       email,
       lastSeen: sql`(CURRENT_TIMESTAMP)`,
@@ -121,17 +146,17 @@ export const getNumberOfAdmins = async () => {
       .where(eq(role.roleName, RoleName.Admin));
 };
 
-export const insertUser = async (auth0UserId: string, roleName?: RoleName) => {
-   const [externalUserResult] = await db.select().from(externalUser).where(eq(externalUser.id, auth0UserId));
+export const insertUser = async (externalUserId: string, roleName?: RoleName) => {
+   const [externalUserResult] = await db.select().from(externalUser).where(eq(externalUser.id, externalUserId));
    const [createdUser] = await db
       .insert(user)
       .values({
-         primaryExternalUserId: auth0UserId,
+         primaryExternalUserId: externalUserId,
          name: externalUserResult.name,
          picture: externalUserResult.picture ?? "/no-profile.jpg",
       })
       .returning({ id: user.id });
-   await db.update(externalUser).set({ userId: createdUser.id }).where(eq(externalUser.id, auth0UserId));
+   await db.update(externalUser).set({ userId: createdUser.id }).where(eq(externalUser.id, externalUserId));
    if (roleName !== undefined) {
       const [userRole] = await db.selectDistinct().from(role).where(eq(role.roleName, roleName));
       await db.insert(userRoles).values({ usersId: createdUser.id, roleId: userRole.id });
@@ -154,12 +179,24 @@ export const updateLinkedExternalUsers = async (userId: string, externalUserIds:
    await db.update(externalUser).set({ userId }).where(inArray(externalUser.id, externalUserIds));
 };
 
+/** @returns false if the external user isn't linked to the user */
 export const updatePrimaryEmail = async (userId: string, primaryExternalUserId: string) => {
+   const linked = await db
+      .select({ id: externalUser.id })
+      .from(externalUser)
+      .where(and(eq(externalUser.id, primaryExternalUserId), eq(externalUser.userId, userId)));
+   if (linked.length === 0) {
+      return false;
+   }
    await db.update(user).set({ primaryExternalUserId }).where(eq(user.id, userId));
+   return true;
 };
 
 export const deleteExternalUser = async (externalUserId: string) => {
-   await db.delete(externalUser).where(eq(externalUser.id, externalUserId));
+   const deleted = (await db.delete(externalUser).where(eq(externalUser.id, externalUserId)).returning()).at(0);
+   if (deleted && (await getExternalUsersByEmail(deleted.email)).length === 0) {
+      await deletePassword(deleted.email);
+   }
 };
 
 export const getSubscribedUsers = async () => {
