@@ -3,22 +3,40 @@ import { findExternalUserForLogin } from "~/.server/db/user";
 import type { LoginProfile } from "~/types/LoginProfile";
 import { normalizeEmail } from "~/utils/emailUtils";
 
+import { getClientIp } from "./clientIp";
 import { sendEmails } from "./email";
 import { isWithinLimit, resetLimit } from "./rateLimit";
 import { createLoginCode, LOGIN_CODE_MINUTES } from "../db/loginCode";
-
-// Set by Fly's proxy, which overwrites any value the client sends
-const getClientIp = (request: Request) => request.headers.get("Fly-Client-IP");
 
 const isIpWithinLimit = (request: Request, name: string, max: number) => {
    const ip = getClientIp(request);
    return !ip || isWithinLimit(`${name}-ip:${ip}`, { max, minutes: 60 });
 };
 
+const getEmailKey = (request: Request, name: string, email: string) =>
+   `${name}:${normalizeEmail(email)}:${getClientIp(request)}`;
+
+type EmailLimit = { max: number; maxFromAllIps: number; minutes: number };
+
+/**
+ * The strict limit is per IP, so that a stranger can't lock someone out by using up their attempts.
+ * The limit across all IPs stops guessing from many places at once. Attempts that are already refused
+ * don't count towards it, since one IP could then use it up alone.
+ */
+const isEmailWithinLimit = (
+   request: Request,
+   name: string,
+   email: string,
+   { max, maxFromAllIps, minutes }: EmailLimit
+) =>
+   isWithinLimit(getEmailKey(request, name, email), { max, minutes }) &&
+   isWithinLimit(`${name}:${normalizeEmail(email)}`, { max: maxFromAllIps, minutes });
+
 /** @returns the id of the code, which is needed together with the code to log in */
 export const sendLoginCode = async (request: Request, email: string) => {
    const isAllowed =
-      isIpWithinLimit(request, "code", 30) && isWithinLimit(`code:${normalizeEmail(email)}`, { max: 5, minutes: 60 });
+      isIpWithinLimit(request, "code", 30) &&
+      isEmailWithinLimit(request, "code", email, { max: 5, maxFromAllIps: 20, minutes: 60 });
    if (!isAllowed) {
       return { status: "limited" } as const;
    }
@@ -43,14 +61,16 @@ export const sendLoginCode = async (request: Request, email: string) => {
 };
 
 export const checkPassword = async (request: Request, email: string, password: string) => {
-   const key = `password:${normalizeEmail(email)}`;
-   if (!isIpWithinLimit(request, "password", 100) || !isWithinLimit(key, { max: 10, minutes: 15 })) {
+   const isAllowed =
+      isIpWithinLimit(request, "password", 100) &&
+      isEmailWithinLimit(request, "password", email, { max: 10, maxFromAllIps: 100, minutes: 15 });
+   if (!isAllowed) {
       return "limited";
    }
    if (!(await isCorrectPassword(email, password))) {
       return "wrong";
    }
-   resetLimit(key);
+   resetLimit(getEmailKey(request, "password", email));
    return "ok";
 };
 

@@ -13,6 +13,8 @@ afterAll(() => server.close());
 
 const request = new Request("http://localhost/login");
 
+const createRequestFrom = (ip: string) => new Request("http://localhost/login", { headers: { "Fly-Client-IP": ip } });
+
 const addExternalUser = (id: string, email: string) =>
    insertOrUpdateExternalUser({ id, email, name: id, photo: undefined });
 
@@ -62,6 +64,33 @@ describe("checkPassword", () => {
       }
       expect(await checkPassword(request, "gjettet@example.com", "riktig passord")).toBe("limited");
    });
+
+   it(
+      "still accepts the right password when someone else has guessed too many times",
+      { timeout: 30_000 },
+      async () => {
+         await setPassword("plaget@example.com", "riktig passord");
+         const stranger = createRequestFrom("192.0.2.1");
+         for (let i = 0; i < 30; i++) {
+            await checkPassword(stranger, "plaget@example.com", "feil passord");
+         }
+         expect(await checkPassword(stranger, "plaget@example.com", "riktig passord")).toBe("limited");
+         expect(await checkPassword(createRequestFrom("192.0.2.2"), "plaget@example.com", "riktig passord")).toBe("ok");
+      }
+   );
+
+   it("stops guessing that is spread over many IP addresses", { timeout: 30_000 }, async () => {
+      await setPassword("angrepet@example.com", "riktig passord");
+      // At the same time, since checking a password is slow on purpose
+      await Promise.all(
+         Array.from({ length: 100 }, (_, i) =>
+            checkPassword(createRequestFrom(`198.51.100.${i}`), "angrepet@example.com", "feil passord")
+         )
+      );
+      expect(await checkPassword(createRequestFrom("192.0.2.3"), "angrepet@example.com", "riktig passord")).toBe(
+         "limited"
+      );
+   });
 });
 
 describe("sendLoginCode", () => {
@@ -70,6 +99,21 @@ describe("sendLoginCode", () => {
          expect((await sendLoginCode(request, "mange@example.com")).status).toBe("sent");
       }
       expect((await sendLoginCode(request, "Mange@example.com")).status).toBe("limited");
+   });
+
+   it("still sends a code when someone else has asked for too many", async () => {
+      const stranger = createRequestFrom("192.0.2.4");
+      for (let i = 0; i < 25; i++) {
+         await sendLoginCode(stranger, "spammet@example.com");
+      }
+      expect((await sendLoginCode(createRequestFrom("192.0.2.5"), "spammet@example.com")).status).toBe("sent");
+   });
+
+   it("stops sending codes to the same email after twenty in an hour from different IP addresses", async () => {
+      for (let i = 0; i < 20; i++) {
+         expect((await sendLoginCode(createRequestFrom(`203.0.113.${i}`), "mal@example.com")).status).toBe("sent");
+      }
+      expect((await sendLoginCode(createRequestFrom("192.0.2.6"), "mal@example.com")).status).toBe("limited");
    });
 
    it("reports when the email could not be sent", async () => {
