@@ -1,5 +1,6 @@
 import { createCookie, createCookieSessionStorage, redirect } from "react-router";
 
+import { PENDING_CODE_MINUTES } from "~/.server/db/loginCode";
 import {
    getNumberOfAdmins,
    getOptionalUserFromExternalUserId,
@@ -102,7 +103,15 @@ export const logIn = async (
    session.set("user", user);
    session.set("verifiedEmail", hasTypedCode ? { email: user.email, verifiedAt: Date.now() } : undefined);
    const headers = new Headers({ "Set-Cookie": await sessionStorage.commitSession(session) });
+   headers.append("Set-Cookie", await clearPendingCode());
    return shouldChoosePassword ? redirect("/login/password", { headers }) : redirectToLoginPath(request, headers);
+};
+
+export const logOut = async (request: Request) => {
+   const session = await sessionStorage.getSession(request.headers.get("Cookie"));
+   const headers = new Headers({ "Set-Cookie": await sessionStorage.destroySession(session) });
+   headers.append("Set-Cookie", await clearPendingCode());
+   return redirect("/", { headers });
 };
 
 const VERIFIED_EMAIL_MINUTES = 15;
@@ -129,11 +138,16 @@ const pendingCodeCookie = createCookie("login_code", {
    path: "/",
    secure: process.env.NODE_ENV === "production",
    secrets: [process.env.AUTH0_COOKIE_SECRET],
-   maxAge: 60 * 60,
+   maxAge: PENDING_CODE_MINUTES * 60,
 });
+
+/** The next person that uses the browser should not see the email */
+const clearPendingCode = () => pendingCodeCookie.serialize(null, { maxAge: 0 });
 
 export const getPendingCode = async (request: Request) =>
    (await pendingCodeCookie.parse(request.headers.get("Cookie"))) as PendingCode | null;
 
+export const serializePendingCode = (pendingCode: PendingCode) => pendingCodeCookie.serialize(pendingCode);
+
 export const redirectToCodePage = async (pendingCode: PendingCode) =>
-   redirect("/login/code", { headers: { "Set-Cookie": await pendingCodeCookie.serialize(pendingCode) } });
+   redirect("/login/code", { headers: { "Set-Cookie": await serializePendingCode(pendingCode) } });

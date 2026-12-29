@@ -12,7 +12,6 @@ export class LoginPage {
 
    async goto() {
       await this.page.goto("");
-      await this.page.getByRole("link", { name: "Logg inn" }).click();
       await expect(this.page.getByRole("heading", { name: "Logg inn" })).toBeVisible();
    }
 
@@ -27,8 +26,13 @@ export class LoginPage {
       await this.page.getByRole("button", { name: buttonName }).click();
    }
 
+   async resendCode() {
+      await this.page.getByRole("button", { name: "Få en ny kode" }).click();
+      await expect(this.page.getByRole("status")).toContainText("Vi har sendt en ny kode");
+   }
+
    async typeCodeFromEmail(username: string) {
-      // The email is sent before this page opens, so the newest code is the right one
+      // The email is sent before the page tells about it, so the newest code is the right one
       await expect(this.page.getByRole("heading", { name: "Skriv inn koden" })).toBeVisible();
       await this.page.getByRole("textbox", { name: "Kode" }).fill(getLoginCodes(username).at(-1) ?? "");
       await this.page.getByRole("button", { name: "Fortsett" }).click();
@@ -43,6 +47,15 @@ export class LoginPage {
    async loginFirstTime(username: string, password: string) {
       await this.goto();
       await this.requestCode(username, "Send meg en kode");
+      await this.typeCodeFromEmail(username);
+      await this.choosePassword(password);
+      await this.assertIsLoggedIn();
+   }
+
+   /** Works both for new accounts and for accounts that already have a password */
+   async loginAndSetPassword(username: string, password: string) {
+      await this.goto();
+      await this.requestCode(username, "Glemt passord?");
       await this.typeCodeFromEmail(username);
       await this.choosePassword(password);
       await this.assertIsLoggedIn();

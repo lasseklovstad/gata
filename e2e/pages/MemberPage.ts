@@ -144,6 +144,13 @@ export class MemberPage {
       await expect(this.getRemoveRoleButton(role)).toBeVisible();
    }
 
+   async addRoleIfMissing(role: Role) {
+      await expect(this.getAddRoleButton(role).or(this.getRemoveRoleButton(role))).toBeVisible();
+      if (await this.getAddRoleButton(role).isVisible()) {
+         await this.addRole(role);
+      }
+   }
+
    async removeRole(role: Role) {
       await this.getRemoveRoleButton(role).click();
       await expect(this.getAddRoleButton(role)).toBeVisible();

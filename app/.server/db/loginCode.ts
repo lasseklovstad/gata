@@ -7,6 +7,8 @@ import { loginCode } from "db/schema";
 import { normalizeEmail } from "~/utils/emailUtils";
 
 export const LOGIN_CODE_MINUTES = 10;
+/** How long the browser remembers which code it's waiting for, so that an expired code can be explained */
+export const PENDING_CODE_MINUTES = 60;
 const MAX_ATTEMPTS = 5;
 
 // Keyed with a secret, since a plain hash of 6 digits can be reversed by trying them all
@@ -16,7 +18,8 @@ const hashCode = (id: string, code: string) =>
 export const createLoginCode = async (email: string) => {
    const id = crypto.randomUUID();
    const code = randomInt(1_000_000).toString().padStart(6, "0");
-   await db.delete(loginCode).where(lt(loginCode.expiresAt, Date.now()));
+   // Expired codes are kept for as long as a browser can ask about them, so a missing code means that it was used
+   await db.delete(loginCode).where(lt(loginCode.expiresAt, Date.now() - PENDING_CODE_MINUTES * 60 * 1000));
    await db.insert(loginCode).values({
       id,
       email: normalizeEmail(email),
@@ -25,6 +28,9 @@ export const createLoginCode = async (email: string) => {
    });
    return { id, code };
 };
+
+export const isLoginCodeUsed = async (id: string) =>
+   (await db.query.loginCode.findFirst({ where: eq(loginCode.id, id) })) === undefined;
 
 /**
  * A code can only be used once, and stops working after too many wrong attempts.

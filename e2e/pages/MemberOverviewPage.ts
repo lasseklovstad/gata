@@ -66,6 +66,11 @@ export class MemberOverviewPage {
       }
    }
 
+   /** The lists are shown together with the page title, so call this after goto() */
+   isUserInList(username: string, type: ListType) {
+      return this.getUserListItem(username, type).isVisible();
+   }
+
    async addUser(username: string) {
       await this.getUserListItem(username, "loggedIn").getByRole("button", { name: "Legg til" }).click();
       await expect(this.getUserListItem(username, "notMember")).toBeVisible();

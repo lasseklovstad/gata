@@ -1,11 +1,29 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createLoginCode, redeemLoginCode } from "./loginCode";
+import { createLoginCode, isLoginCodeUsed, redeemLoginCode } from "./loginCode";
 
 const getWrongCode = (code: string) => (code === "000000" ? "000001" : "000000");
 
 afterEach(() => {
    vi.useRealTimers();
+});
+
+describe("isLoginCodeUsed", () => {
+   it("is only true after the right code is typed", async () => {
+      const { id, code } = await createLoginCode("kari@example.com");
+      await redeemLoginCode(id, getWrongCode(code));
+      expect(await isLoginCodeUsed(id)).toBe(false);
+      await redeemLoginCode(id, code);
+      expect(await isLoginCodeUsed(id)).toBe(true);
+   });
+
+   it("does not mistake an expired code for a used one when someone else asks for a code", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const { id } = await createLoginCode("kari@example.com");
+      vi.setSystemTime(Date.now() + 59 * 60 * 1000);
+      await createLoginCode("ola@example.com");
+      expect(await isLoginCodeUsed(id)).toBe(false);
+   });
 });
 
 describe("redeemLoginCode", () => {

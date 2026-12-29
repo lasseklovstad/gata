@@ -9,17 +9,17 @@ test.skip(env.skipSetup);
 test.describe.serial("Global Setup", () => {
    test("Login admin", async ({ page }) => {
       const memberLogin = new LoginPage(page);
-      await memberLogin.loginFirstTime(env.adminUsername, env.adminPassword);
+      await memberLogin.loginAndSetPassword(env.adminUsername, env.adminPassword);
       await page.context().storageState({ path: "adminStorageState.json" });
    });
    test("Login non member", async ({ page }) => {
       const memberLogin = new LoginPage(page);
-      await memberLogin.loginFirstTime(env.nonMemberUsername, env.nonMemberPassword);
+      await memberLogin.loginAndSetPassword(env.nonMemberUsername, env.nonMemberPassword);
       await page.context().storageState({ path: "nonMemberStorageState.json" });
    });
    test("Login member", async ({ page }) => {
       const memberLogin = new LoginPage(page);
-      await memberLogin.loginFirstTime(env.memberUsername, env.memberPassword);
+      await memberLogin.loginAndSetPassword(env.memberUsername, env.memberPassword);
       await page.context().storageState({ path: "memberStorageState.json" });
    });
 });

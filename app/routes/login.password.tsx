@@ -97,7 +97,8 @@ export default function ChoosePassword({ loaderData: { email, isVerified }, acti
             Velg et passord for <strong>{email}</strong>. Neste gang kan du logge inn med passordet, eller få en ny kode
             på e-post.
          </Typography>
-         <Form method="POST">
+         {/* The key clears the password if another tab logs in with a different email, since it was meant for the first one */}
+         <Form method="POST" key={email}>
             {/* Lets password managers save the password for the right email, and the action reject outdated forms */}
             <input type="email" name="email" value={email} autoComplete="username" readOnly hidden />
             <FormProvider errors={actionData && "errors" in actionData ? actionData.errors : undefined}>
