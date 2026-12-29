@@ -179,8 +179,17 @@ export const updateLinkedExternalUsers = async (userId: string, externalUserIds:
    await db.update(externalUser).set({ userId }).where(inArray(externalUser.id, externalUserIds));
 };
 
+/** @returns false if the external user isn't linked to the user */
 export const updatePrimaryEmail = async (userId: string, primaryExternalUserId: string) => {
+   const linked = await db
+      .select({ id: externalUser.id })
+      .from(externalUser)
+      .where(and(eq(externalUser.id, primaryExternalUserId), eq(externalUser.userId, userId)));
+   if (linked.length === 0) {
+      return false;
+   }
    await db.update(user).set({ primaryExternalUserId }).where(eq(user.id, userId));
+   return true;
 };
 
 export const deleteExternalUser = async (externalUserId: string) => {
