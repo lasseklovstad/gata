@@ -24,7 +24,9 @@ export const sendLoginCode = async (request: Request, email: string) => {
    }
    const { id, code } = await createLoginCode(email);
    if (process.env.NODE_ENV === "development") {
+      // The code is read from the console, so logging in works without a Resend key
       console.log(`Login code for ${email}: ${code}`);
+      return { status: "sent", id } as const;
    }
    const isSent = await sendEmails([
       {

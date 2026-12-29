@@ -52,6 +52,11 @@ export const action = async ({ request }: Route.ActionArgs) => {
    if (!verifiedEmail) {
       return { message: "Det har gått for lang tid. Be om en ny kode for å velge passord." };
    }
+   // Another tab can have logged in with a different email after this form was opened.
+   // Must come before the other validation, since any response updates the email in the form.
+   if (formData.get("email") !== verifiedEmail) {
+      return { message: `Passordet ble ikke lagret, fordi du nå er logget inn som ${verifiedEmail}.` };
+   }
    const form = newPasswordSchema.safeParse(formData);
    if (!form.success) {
       return transformErrorResponse(form.error);
@@ -88,9 +93,12 @@ export default function ChoosePassword({ loaderData: { email, isVerified }, acti
    return (
       <PageLayout className="max-w-md mx-auto w-full space-y-6">
          <Typography variant="h1">Velg passord</Typography>
-         <Typography>Neste gang kan du logge inn med passordet, eller få en ny kode på e-post.</Typography>
+         <Typography>
+            Velg et passord for <strong>{email}</strong>. Neste gang kan du logge inn med passordet, eller få en ny kode
+            på e-post.
+         </Typography>
          <Form method="POST">
-            {/* Lets password managers save the password for the right email */}
+            {/* Lets password managers save the password for the right email, and the action reject outdated forms */}
             <input type="email" name="email" value={email} autoComplete="username" readOnly hidden />
             <FormProvider errors={actionData && "errors" in actionData ? actionData.errors : undefined}>
                <FormItem name="password">

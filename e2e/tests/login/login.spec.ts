@@ -66,6 +66,35 @@ test("Logged in user must type a code before changing the password", async ({ pa
    await loginPage.assertIsLoggedIn();
 });
 
+test("Password form for one email can't change the password of another email", async ({ page, context }) => {
+   const firstEmail = createEmail();
+   const secondEmail = createEmail();
+   const loginPage = new LoginPage(page);
+   await loginPage.goto();
+   await loginPage.requestCode(firstEmail, "Send meg en kode");
+   await loginPage.typeCodeFromEmail(firstEmail);
+   await expect(page.getByText(firstEmail)).toBeVisible();
+
+   const secondTab = await context.newPage();
+   const secondLoginPage = new LoginPage(secondTab);
+   await secondTab.goto("/home");
+   await secondLoginPage.logout();
+   await secondLoginPage.goto();
+   await secondLoginPage.requestCode(secondEmail, "Send meg en kode");
+   await secondLoginPage.typeCodeFromEmail(secondEmail);
+   await expect(secondTab.getByText(secondEmail)).toBeVisible();
+
+   await loginPage.choosePassword(PASSWORD);
+   await expect(page.getByRole("alert")).toContainText(`logget inn som ${secondEmail}`);
+
+   await secondLoginPage.choosePassword(NEW_PASSWORD);
+   await secondLoginPage.assertIsLoggedIn();
+   await secondLoginPage.logout();
+   await secondLoginPage.goto();
+   await secondLoginPage.fillPassword(secondEmail, PASSWORD);
+   await expect(secondTab.getByRole("alert")).toContainText("Feil e-post eller passord");
+});
+
 test("Member is sent back to the page they tried to open", async ({ page }) => {
    await page.goto("/members?fra=lenke");
    await new LoginPage(page).fillPassword(env.memberUsername, env.memberPassword);

@@ -1,8 +1,9 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { checkPassword, getLoginProfile, sendLoginCode } from "./login";
+import { redeemLoginCode } from "../db/loginCode";
 import { hasPassword, setPassword } from "../db/password";
 import { deleteExternalUser, insertOrUpdateExternalUser, insertUser, updateLinkedExternalUsers } from "../db/user";
 
@@ -74,6 +75,21 @@ describe("sendLoginCode", () => {
    it("reports when the email could not be sent", async () => {
       server.use(http.post("https://api.resend.com/emails/batch", () => HttpResponse.error(), { once: true }));
       expect((await sendLoginCode(request, "nede@example.com")).status).toBe("failed");
+   });
+
+   it("gives a working code in the console in development, even when Resend rejects the API key", async () => {
+      server.use(http.post("https://api.resend.com/emails/batch", () => new HttpResponse(null, { status: 401 })));
+      vi.stubEnv("NODE_ENV", "development");
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      onTestFinished(() => {
+         server.resetHandlers();
+         vi.unstubAllEnvs();
+         log.mockRestore();
+      });
+
+      const result = await sendLoginCode(request, "utvikler@example.com");
+      const printedCode = /\d{6}$/.exec(String(log.mock.lastCall?.[0]))?.[0] ?? "";
+      expect(await redeemLoginCode(result.id ?? "", printedCode)).toMatchObject({ email: "utvikler@example.com" });
    });
 });
 
