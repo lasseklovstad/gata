@@ -135,8 +135,8 @@ importers:
         specifier: ^3.25.76
         version: 3.25.76
       zod-form-data:
-        specifier: ^2.0.9
-        version: 2.0.9(zod@3.25.76)
+        specifier: ^3.0.0
+        version: 3.0.4(zod@3.25.76)
     devDependencies:
       '@eslint/js':
         specifier: 9.39.4
@@ -2224,8 +2224,8 @@ packages:
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
 
-  '@rvf/set-get@7.0.2':
-    resolution: {integrity: sha512-MyrHwRw9/hxMncld0gpqubHJdpFP4tdGb4GDDT5I90408AzwTz1msn3ZOvMkmuVst0sa7jDuPJLaGmZV804f+w==}
+  '@rvf/set-get@7.0.4':
+    resolution: {integrity: sha512-1QZ3hRXB0ftyaszFwTgLYzW+Ydeffz5tPPqEYeX88okTBiZXXWmavNIL/jjXX/Q/s9oj1NAJ5veqNuPYzbg4mg==}
 
   '@sentry/babel-plugin-component-annotate@5.3.0':
     resolution: {integrity: sha512-p4q8gn8wcFqZGP/s2MnJCAAd8fTikaU6A0mM97RDHQgStcrYiaS0Sc5zUNfb1V+UOLPuvdEdL6MwyxfzjYJQTA==}
@@ -5507,10 +5507,10 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  zod-form-data@2.0.9:
-    resolution: {integrity: sha512-JPikyXSoQ6M2lNmkDGfl0Wbl4gfn5B8EVqJTIh4vSB0wh5njhQuc0Ync9tkkuaQTxTj3l0TY05h836JbOy9DMw==}
+  zod-form-data@3.0.4:
+    resolution: {integrity: sha512-3GGlbm9HdPwaUskkwu4ozubCD0sU8POnRMFuFl5BIJcSN4fm61Fn4zj7wIq6ufUFzP4hsdp4NvpeuovlXj5kkw==}
     peerDependencies:
-      zod: '>= 3.11.0'
+      zod: '>= 3.25.0'
 
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
@@ -7108,7 +7108,7 @@ snapshots:
 
   '@rtsao/scc@1.1.0': {}
 
-  '@rvf/set-get@7.0.2': {}
+  '@rvf/set-get@7.0.4': {}
 
   '@sentry/babel-plugin-component-annotate@5.3.0': {}
 
@@ -10624,9 +10624,9 @@ snapshots:
 
   yocto-queue@0.1.0: {}
 
-  zod-form-data@2.0.9(zod@3.25.76):
+  zod-form-data@3.0.4(zod@3.25.76):
     dependencies:
-      '@rvf/set-get': 7.0.2
+      '@rvf/set-get': 7.0.4
       zod: 3.25.76
 
   zod@3.25.76: {}
