@@ -65,6 +65,27 @@ test("User that forgot the password can choose a new one, which replaces the old
    await loginPage.assertIsLoggedIn();
 });
 
+test("Choosing a new password logs out other devices", async ({ page, browser }) => {
+   const email = createEmail();
+   const loginPage = new LoginPage(page);
+   await loginPage.loginFirstTime(email, PASSWORD);
+   const otherContext = await browser.newContext();
+   const otherPage = await otherContext.newPage();
+   const otherLoginPage = new LoginPage(otherPage);
+   await otherLoginPage.goto();
+   await otherLoginPage.fillPassword(email, PASSWORD);
+   await otherLoginPage.assertIsLoggedIn();
+
+   await page.goto("/login/password");
+   await page.getByRole("button", { name: "Send meg en kode" }).click();
+   await loginPage.typeCodeFromEmail(email);
+   await loginPage.choosePassword(NEW_PASSWORD);
+   await loginPage.assertIsLoggedIn();
+
+   await otherLoginPage.goto();
+   await otherContext.close();
+});
+
 test("User that forgot the password can get a new code for the same email", async ({ page }) => {
    const email = createEmail();
    const loginPage = new LoginPage(page);

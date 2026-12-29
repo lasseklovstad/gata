@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 import { eq } from "drizzle-orm";
 
@@ -36,6 +36,19 @@ const getPasswordHash = async (email: string) => {
 };
 
 export const hasPassword = async (email: string) => (await getPasswordHash(email)) !== undefined;
+
+/**
+ * Stored in the session, so that choosing a new password logs out everyone who logged in before it.
+ * Keyed with a secret, since the session can be read by the browser.
+ * @returns a value that changes each time a password is chosen, or undefined if the email has no password
+ */
+export const getPasswordVersion = async (email: string) => {
+   const passwordHash = await getPasswordHash(email);
+   return (
+      passwordHash &&
+      createHmac("sha256", process.env.AUTH0_COOKIE_SECRET).update(`password-version:${passwordHash}`).digest("hex")
+   );
+};
 
 export const setPassword = async (email: string, password: string) => {
    const passwordHash = await hashPassword(password);

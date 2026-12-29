@@ -9,5 +9,5 @@ export const getLoginCodes = (email: string) =>
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Email)
       .filter(({ to }) => to === email.toLowerCase())
-      .map(({ html }) => />(\d{6})</.exec(html)?.[1])
+      .map(({ html }) => />(\d{8})</.exec(html)?.[1])
       .filter((code) => code !== undefined);

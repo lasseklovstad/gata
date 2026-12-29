@@ -2,10 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createLoginCode, isLoginCodeUsed, redeemLoginCode } from "./loginCode";
 
-const getWrongCode = (code: string) => (code === "000000" ? "000001" : "000000");
+const getWrongCode = (code: string) => (code === "00000000" ? "00000001" : "00000000");
 
 afterEach(() => {
    vi.useRealTimers();
+});
+
+describe("createLoginCode", () => {
+   it("gives eight digits, so repeated guessing with new codes takes too long", async () => {
+      expect((await createLoginCode("kari@example.com")).code).toMatch(/^\d{8}$/);
+   });
 });
 
 describe("isLoginCodeUsed", () => {

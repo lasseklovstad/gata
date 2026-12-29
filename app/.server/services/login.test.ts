@@ -2,6 +2,8 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { logIn } from "~/utils/auth.server";
+
 import { checkPassword, getLoginProfile, sendLoginCode } from "./login";
 import { redeemLoginCode } from "../db/loginCode";
 import { hasPassword, setPassword } from "../db/password";
@@ -14,6 +16,20 @@ afterAll(() => server.close());
 const request = new Request("http://localhost/login");
 
 const createRequestFrom = (ip: string) => new Request("http://localhost/login", { headers: { "Fly-Client-IP": ip } });
+
+/** @returns a function that creates requests from a browser that has logged in with the email before */
+const logInWithBrowser = async (email: string) => {
+   const response = await logIn(request, { id: `email|${email}`, email, name: undefined, photo: undefined });
+   const cookies = response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]);
+   return (ip: string) =>
+      new Request("http://localhost/login", { headers: { "Fly-Client-IP": ip, Cookie: cookies.join("; ") } });
+};
+
+const guessPasswordFromManyIps = (email: string) =>
+   // At the same time, since checking a password is slow on purpose
+   Promise.all(
+      Array.from({ length: 100 }, (_, i) => checkPassword(createRequestFrom(`198.51.100.${i}`), email, "feil passord"))
+   );
 
 const addExternalUser = (id: string, email: string) =>
    insertOrUpdateExternalUser({ id, email, name: id, photo: undefined });
@@ -81,13 +97,39 @@ describe("checkPassword", () => {
 
    it("stops guessing that is spread over many IP addresses", { timeout: 30_000 }, async () => {
       await setPassword("angrepet@example.com", "riktig passord");
-      // At the same time, since checking a password is slow on purpose
-      await Promise.all(
-         Array.from({ length: 100 }, (_, i) =>
-            checkPassword(createRequestFrom(`198.51.100.${i}`), "angrepet@example.com", "feil passord")
-         )
-      );
+      await guessPasswordFromManyIps("angrepet@example.com");
       expect(await checkPassword(createRequestFrom("192.0.2.3"), "angrepet@example.com", "riktig passord")).toBe(
+         "limited"
+      );
+   });
+
+   it(
+      "still accepts the right password in a browser that has logged in before, when others guess from many IP addresses",
+      { timeout: 30_000 },
+      async () => {
+         await setPassword("kjent@example.com", "riktig passord");
+         const createKnownRequest = await logInWithBrowser("Kjent@example.com");
+         await guessPasswordFromManyIps("kjent@example.com");
+         expect(await checkPassword(createKnownRequest("192.0.2.7"), "kjent@example.com", "riktig passord")).toBe("ok");
+      }
+   );
+
+   it("only trusts a browser for the email it has logged in with", { timeout: 30_000 }, async () => {
+      await setPassword("offer@example.com", "riktig passord");
+      const createStrangerRequest = await logInWithBrowser("fremmed@example.com");
+      await guessPasswordFromManyIps("offer@example.com");
+      expect(await checkPassword(createStrangerRequest("192.0.2.8"), "offer@example.com", "riktig passord")).toBe(
+         "limited"
+      );
+   });
+
+   it("limits guessing from a browser that has logged in before, even when it changes IP address", async () => {
+      await setPassword("delt@example.com", "riktig passord");
+      const createKnownRequest = await logInWithBrowser("delt@example.com");
+      for (let i = 0; i < 10; i++) {
+         await checkPassword(createKnownRequest(`203.0.113.${100 + i}`), "delt@example.com", "feil passord");
+      }
+      expect(await checkPassword(createKnownRequest("203.0.113.110"), "delt@example.com", "riktig passord")).toBe(
          "limited"
       );
    });
@@ -116,6 +158,37 @@ describe("sendLoginCode", () => {
       expect((await sendLoginCode(createRequestFrom("192.0.2.6"), "mal@example.com")).status).toBe("limited");
    });
 
+   it("still sends a code to a browser that has logged in before, when others ask from many IP addresses", async () => {
+      const createKnownRequest = await logInWithBrowser("kjent-kode@example.com");
+      for (let i = 0; i < 20; i++) {
+         await sendLoginCode(createRequestFrom(`203.0.113.${i + 20}`), "kjent-kode@example.com");
+      }
+      expect((await sendLoginCode(createKnownRequest("192.0.2.9"), "kjent-kode@example.com")).status).toBe("sent");
+   });
+
+   it("counts all addresses in the same IPv6 network as one visitor", async () => {
+      for (let i = 0; i < 30; i++) {
+         const { status } = await sendLoginCode(createRequestFrom(`2001:db8:0:1::${i}`), `ipv6-${i}@example.com`);
+         expect(status).toBe("sent");
+      }
+      const sameNetwork = createRequestFrom("2001:db8:0:1:ffff:ffff:ffff:ffff");
+      const otherNetwork = createRequestFrom("2001:db8:0:2::1");
+      expect((await sendLoginCode(sameNetwork, "ipv6-samme@example.com")).status).toBe("limited");
+      expect((await sendLoginCode(otherNetwork, "ipv6-annet@example.com")).status).toBe("sent");
+   });
+
+   it("does not count codes that could not be sent towards the limit for the email", async () => {
+      server.use(http.post("https://api.resend.com/emails/batch", () => HttpResponse.error()));
+      onTestFinished(() => server.resetHandlers());
+      // Enough to use up both the limit for each IP and the limit across all of them
+      for (let i = 0; i < 25; i++) {
+         const { status } = await sendLoginCode(createRequestFrom(`192.0.2.${20 + (i % 5)}`), "utfall@example.com");
+         expect(status).toBe("failed");
+      }
+      server.resetHandlers();
+      expect((await sendLoginCode(createRequestFrom("192.0.2.20"), "utfall@example.com")).status).toBe("sent");
+   });
+
    it("reports when the email could not be sent", async () => {
       server.use(http.post("https://api.resend.com/emails/batch", () => HttpResponse.error(), { once: true }));
       expect((await sendLoginCode(request, "nede@example.com")).status).toBe("failed");
@@ -132,7 +205,7 @@ describe("sendLoginCode", () => {
       });
 
       const result = await sendLoginCode(request, "utvikler@example.com");
-      const printedCode = /\d{6}$/.exec(String(log.mock.lastCall?.[0]))?.[0] ?? "";
+      const printedCode = /\d{8}$/.exec(String(log.mock.lastCall?.[0]))?.[0] ?? "";
       expect(await redeemLoginCode(result.id ?? "", printedCode)).toMatchObject({ email: "utvikler@example.com" });
    });
 });

@@ -39,7 +39,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
    const intent = formData.get("intent");
 
    if (intent === intents.skip) {
-      return finishChoosingPassword(request);
+      return finishChoosingPassword(request, user.email);
    }
    if (intent === intents.sendCode) {
       const code = await sendLoginCode(request, user.email);
@@ -62,7 +62,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       return transformErrorResponse(form.error);
    }
    await setPassword(verifiedEmail, form.data.password);
-   return finishChoosingPassword(request);
+   return finishChoosingPassword(request, verifiedEmail);
 };
 
 export default function ChoosePassword({ loaderData: { email, isVerified }, actionData }: Route.ComponentProps) {
@@ -95,7 +95,7 @@ export default function ChoosePassword({ loaderData: { email, isVerified }, acti
          <Typography variant="h1">Velg passord</Typography>
          <Typography>
             Velg et passord for <strong>{email}</strong>. Neste gang kan du logge inn med passordet, eller få en ny kode
-            på e-post.
+            på e-post. Andre enheter blir logget ut.
          </Typography>
          {/* The key clears the password if another tab logs in with a different email, since it was meant for the first one */}
          <Form method="POST" key={email}>

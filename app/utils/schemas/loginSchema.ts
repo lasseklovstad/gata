@@ -21,12 +21,19 @@ export const loginSchema = zfd.formData(
    ])
 );
 
+/**
+ * Wrong attempts are only counted per code, since a limit per email would let strangers block it.
+ * The code must therefore be long enough to withstand guesses on many codes over a long time.
+ */
+export const LOGIN_CODE_LENGTH = 8;
+const CODE_FORMAT = `Koden består av ${LOGIN_CODE_LENGTH} siffer`;
+
 export const codeSchema = zfd.formData({
    code: zfd.text(
       z
          .string({ required_error: "Fyll inn koden" })
          .transform((code) => code.replace(/\s/g, ""))
-         .pipe(z.string().regex(/^\d{6}$/, "Koden består av 6 siffer"))
+         .pipe(z.string().regex(/^\d+$/, CODE_FORMAT).length(LOGIN_CODE_LENGTH, CODE_FORMAT))
    ),
 });
 

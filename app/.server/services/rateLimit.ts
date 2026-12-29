@@ -18,3 +18,8 @@ export const isWithinLimit = (key: string, { max, minutes }: Limit) => {
 export const resetLimit = (key: string) => {
    hits.delete(key);
 };
+
+export const undoAttempt = (key: string) => {
+   const hit = hits.get(key);
+   if (hit) hit.count--;
+};

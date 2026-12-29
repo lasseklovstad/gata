@@ -5,19 +5,22 @@ import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { db } from "db/config.server";
 import { loginCode } from "db/schema";
 import { normalizeEmail } from "~/utils/emailUtils";
+import { LOGIN_CODE_LENGTH } from "~/utils/schemas/loginSchema";
 
 export const LOGIN_CODE_MINUTES = 10;
 /** How long the browser remembers which code it's waiting for, so that an expired code can be explained */
 export const PENDING_CODE_MINUTES = 60;
 const MAX_ATTEMPTS = 5;
 
-// Keyed with a secret, since a plain hash of 6 digits can be reversed by trying them all
+// Keyed with a secret, since a plain hash of so few digits can be reversed by trying them all
 const hashCode = (id: string, code: string) =>
    createHmac("sha256", process.env.AUTH0_COOKIE_SECRET).update(`login-code:${id}:${code}`).digest("hex");
 
 export const createLoginCode = async (email: string) => {
    const id = crypto.randomUUID();
-   const code = randomInt(1_000_000).toString().padStart(6, "0");
+   const code = randomInt(10 ** LOGIN_CODE_LENGTH)
+      .toString()
+      .padStart(LOGIN_CODE_LENGTH, "0");
    // Expired codes are kept for as long as a browser can ask about them, so a missing code means that it was used
    await db.delete(loginCode).where(lt(loginCode.expiresAt, Date.now() - PENDING_CODE_MINUTES * 60 * 1000));
    await db.insert(loginCode).values({

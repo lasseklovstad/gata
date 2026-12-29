@@ -1,12 +1,14 @@
 import { createCookie, createCookieSessionStorage, redirect } from "react-router";
 
 import { PENDING_CODE_MINUTES } from "~/.server/db/loginCode";
+import { getPasswordVersion } from "~/.server/db/password";
 import {
    getNumberOfAdmins,
    getOptionalUserFromExternalUserId,
    insertOrUpdateExternalUser,
    insertUser,
 } from "~/.server/db/user";
+import { rememberBrowser } from "~/.server/services/knownBrowser";
 import type { LoginProfile } from "~/types/LoginProfile";
 
 import { normalizeEmail } from "./emailUtils";
@@ -20,6 +22,8 @@ const userPreferences = createCookie("user_pref", { maxAge: 60 * 60, httpOnly: t
 
 type SessionData = {
    user: LoginProfile;
+   /** Missing if the email had no password when the person logged in */
+   passwordVersion?: string;
    /** Set when the person typed a code from their email, which lets them choose a password for a while */
    verifiedEmail?: { email: string; verifiedAt: number };
 };
@@ -36,9 +40,12 @@ export const sessionStorage = createCookieSessionStorage<SessionData>({
    },
 });
 
+/** @returns undefined if someone has chosen a new password for the email after the person logged in */
 export const getUserSession = async (request: Request) => {
    const session = await sessionStorage.getSession(request.headers.get("cookie"));
-   return session.get("user");
+   const user = session.get("user");
+   const isCurrent = user && session.get("passwordVersion") === (await getPasswordVersion(user.email));
+   return isCurrent ? user : undefined;
 };
 
 export const getRequiredUser = async (request: Request, requiredRoles?: RoleName[]) => {
@@ -101,9 +108,11 @@ export const logIn = async (
    }
    const session = await sessionStorage.getSession(request.headers.get("Cookie"));
    session.set("user", user);
+   session.set("passwordVersion", await getPasswordVersion(user.email));
    session.set("verifiedEmail", hasTypedCode ? { email: user.email, verifiedAt: Date.now() } : undefined);
    const headers = new Headers({ "Set-Cookie": await sessionStorage.commitSession(session) });
    headers.append("Set-Cookie", await clearPendingCode());
+   headers.append("Set-Cookie", await rememberBrowser(request, user.email));
    return shouldChoosePassword ? redirect("/login/password", { headers }) : redirectToLoginPath(request, headers);
 };
 
@@ -124,9 +133,10 @@ export const getRecentlyVerifiedEmail = async (request: Request) => {
    return isRecent ? normalizeEmail(verified.email) : undefined;
 };
 
-export const finishChoosingPassword = async (request: Request) => {
+export const finishChoosingPassword = async (request: Request, email: string) => {
    const session = await sessionStorage.getSession(request.headers.get("Cookie"));
    session.unset("verifiedEmail");
+   session.set("passwordVersion", await getPasswordVersion(email));
    return redirectToLoginPath(request, new Headers({ "Set-Cookie": await sessionStorage.commitSession(session) }));
 };
 

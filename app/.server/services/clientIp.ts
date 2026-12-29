@@ -47,3 +47,21 @@ export const getClientIp = (request: Request) => {
    }
    return request.headers.get("CF-Connecting-IP") ?? connectingIp;
 };
+
+/**
+ * Use this instead of the IP for limits. An IPv6 connection usually gets a whole /64 network, so the visitor can
+ * switch between more addresses than any limit can keep up with.
+ * @returns the first 64 bits of an IPv6 address, or the whole IPv4 address
+ */
+export const getClientNetwork = (request: Request) => {
+   const ip = getClientIp(request);
+   if (!ip || isIP(ip) !== 6) {
+      return ip;
+   }
+   // URL writes the address in its shortest form, so the same network always gives the same text
+   const [start, end = ""] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split("::");
+   const startGroups = start.split(":").filter(Boolean);
+   const endGroups = end.split(":").filter(Boolean);
+   const zeros = Array<string>(8 - startGroups.length - endGroups.length).fill("0");
+   return `${[...startGroups, ...zeros, ...endGroups].slice(0, 4).join(":")}::/64`;
+};

@@ -3,41 +3,52 @@ import { findExternalUserForLogin } from "~/.server/db/user";
 import type { LoginProfile } from "~/types/LoginProfile";
 import { normalizeEmail } from "~/utils/emailUtils";
 
-import { getClientIp } from "./clientIp";
+import { getClientNetwork } from "./clientIp";
 import { sendEmails } from "./email";
-import { isWithinLimit, resetLimit } from "./rateLimit";
+import { getKnownBrowserId } from "./knownBrowser";
+import { isWithinLimit, resetLimit, undoAttempt } from "./rateLimit";
 import { createLoginCode, LOGIN_CODE_MINUTES } from "../db/loginCode";
 
-const isIpWithinLimit = (request: Request, name: string, max: number) => {
-   const ip = getClientIp(request);
-   return !ip || isWithinLimit(`${name}-ip:${ip}`, { max, minutes: 60 });
+const isNetworkWithinLimit = (request: Request, name: string, max: number) => {
+   const network = getClientNetwork(request);
+   return !network || isWithinLimit(`${name}-ip:${network}`, { max, minutes: 60 });
 };
 
-const getEmailKey = (request: Request, name: string, email: string) =>
-   `${name}:${normalizeEmail(email)}:${getClientIp(request)}`;
-
-type EmailLimit = { max: number; maxFromAllIps: number; minutes: number };
+type EmailLimit = { max: number; maxFromAllNetworks: number; minutes: number };
 
 /**
- * The strict limit is per IP, so that a stranger can't lock someone out by using up their attempts.
- * The limit across all IPs stops guessing from many places at once. Attempts that are already refused
- * don't count towards it, since one IP could then use it up alone.
+ * The strict limit is per network, so that a stranger can't lock someone out by using up their attempts.
+ * The limit across all networks stops guessing from many places at once. Someone with many networks can use
+ * that up, so browsers that have logged in with the email before only have a limit of their own.
  */
-const isEmailWithinLimit = (
+const getEmailLimits = async (
    request: Request,
    name: string,
    email: string,
-   { max, maxFromAllIps, minutes }: EmailLimit
-) =>
-   isWithinLimit(getEmailKey(request, name, email), { max, minutes }) &&
-   isWithinLimit(`${name}:${normalizeEmail(email)}`, { max: maxFromAllIps, minutes });
+   { max, maxFromAllNetworks, minutes }: EmailLimit
+) => {
+   const emailKey = `${name}:${normalizeEmail(email)}`;
+   const browserId = await getKnownBrowserId(request, email);
+   if (browserId) {
+      return [{ key: `${emailKey}:browser:${browserId}`, max, minutes }];
+   }
+   return [
+      { key: `${emailKey}:network:${getClientNetwork(request)}`, max, minutes },
+      { key: emailKey, max: maxFromAllNetworks, minutes },
+   ];
+};
+
+/**
+ * Attempts that are refused by the first limit don't count towards the next, since one network could then use
+ * up the limit across all networks alone.
+ */
+const isWithinAll = (limits: Awaited<ReturnType<typeof getEmailLimits>>) =>
+   limits.every(({ key, ...limit }) => isWithinLimit(key, limit));
 
 /** @returns the id of the code, which is needed together with the code to log in */
 export const sendLoginCode = async (request: Request, email: string) => {
-   const isAllowed =
-      isIpWithinLimit(request, "code", 30) &&
-      isEmailWithinLimit(request, "code", email, { max: 5, maxFromAllIps: 20, minutes: 60 });
-   if (!isAllowed) {
+   const emailLimits = await getEmailLimits(request, "code", email, { max: 5, maxFromAllNetworks: 20, minutes: 60 });
+   if (!isNetworkWithinLimit(request, "code", 30) || !isWithinAll(emailLimits)) {
       return { status: "limited" } as const;
    }
    const { id, code } = await createLoginCode(email);
@@ -57,20 +68,27 @@ export const sendLoginCode = async (request: Request, email: string) => {
 <p>Hvis du ikke prøvde å logge inn, kan du se bort fra denne e-posten.</p>`,
       },
    ]);
-   return isSent ? ({ status: "sent", id } as const) : ({ status: "failed" } as const);
+   if (!isSent) {
+      // Otherwise those who retry while email is down are still blocked when it works again
+      emailLimits.forEach(({ key }) => undoAttempt(key));
+      return { status: "failed" } as const;
+   }
+   return { status: "sent", id } as const;
 };
 
 export const checkPassword = async (request: Request, email: string, password: string) => {
-   const isAllowed =
-      isIpWithinLimit(request, "password", 100) &&
-      isEmailWithinLimit(request, "password", email, { max: 10, maxFromAllIps: 100, minutes: 15 });
-   if (!isAllowed) {
+   const emailLimits = await getEmailLimits(request, "password", email, {
+      max: 10,
+      maxFromAllNetworks: 100,
+      minutes: 15,
+   });
+   if (!isNetworkWithinLimit(request, "password", 100) || !isWithinAll(emailLimits)) {
       return "limited";
    }
    if (!(await isCorrectPassword(email, password))) {
       return "wrong";
    }
-   resetLimit(getEmailKey(request, "password", email));
+   resetLimit(emailLimits[0].key);
    return "ok";
 };
 
