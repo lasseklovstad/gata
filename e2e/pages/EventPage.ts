@@ -12,6 +12,25 @@ export const EventPage = (page: Page) => {
    const linkPolls = page.getByRole("link", { name: "Avstemninger" });
    const buttonSelectOrganizers = page.getByRole("button", { name: "Velg arrangører" });
 
+   const selectAttending = page.getByRole("combobox", { name: "Si ifra om du kommer" });
+   const inputReason = page.getByRole("textbox", { name: "Hvorfor kan du ikke?" });
+
+   const saveReason = async (reason: string) => {
+      await inputReason.fill(reason);
+      await page.getByRole("button", { name: "Lagre" }).click();
+   };
+
+   const verifyNotAttending = async (userName: string, reason: string) => {
+      await page.getByRole("button", { name: "Se deltakere som deltar" }).click();
+      const dialog = page.getByRole("dialog", { name: "Deltakere som deltar" });
+      // The whole text, so this fails if a reason is shown when none is expected
+      await expect(dialog.getByRole("list", { name: "Kan ikke" }).getByRole("listitem")).toHaveText(
+         `${userName}${reason}`
+      );
+      await dialog.getByRole("button", { name: "Lukk" }).click();
+      await expect(dialog).toBeHidden();
+   };
+
    const deleteEvent = async () => {
       await openMenu("Slett");
       const confirmDialog = new ConfirmModal(page);
@@ -45,5 +64,17 @@ export const EventPage = (page: Page) => {
       }
    };
 
-   return { mainHeading, regionDescription, deleteEvent, openMenu, verifyDescription, linkPolls, selectOrganizers };
+   return {
+      mainHeading,
+      regionDescription,
+      deleteEvent,
+      openMenu,
+      verifyDescription,
+      linkPolls,
+      selectOrganizers,
+      selectAttending,
+      inputReason,
+      saveReason,
+      verifyNotAttending,
+   };
 };

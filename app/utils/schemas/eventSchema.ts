@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
+export const maxReasonLength = 200;
+
 export const eventSchema = zfd.formData({
    title: zfd.text(
       z.string().trim().min(1, {

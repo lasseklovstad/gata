@@ -1,6 +1,6 @@
 import { Bell } from "lucide-react";
 import { useId, useRef } from "react";
-import { Form } from "react-router";
+import { Form, useNavigation } from "react-router";
 
 import type { EventParticipant } from "~/.server/db/gataEvent";
 import type { User } from "~/.server/db/user";
@@ -11,11 +11,13 @@ import { PushSubscription } from "~/components/ResponsiveAppBar/PushSubscription
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogCloseButton, DialogHeading } from "~/components/ui/dialog";
 import { FormControl, FormDescription, FormItem, FormLabel } from "~/components/ui/form";
+import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { NativeSelect } from "~/components/ui/native-select";
 import { Switch } from "~/components/ui/switch";
 import { Typography } from "~/components/ui/typography";
 import { useDialog } from "~/utils/dialogUtils";
+import { maxReasonLength } from "~/utils/schemas/eventSchema";
 
 type Props = {
    eventParticipants: EventParticipant[];
@@ -26,14 +28,15 @@ export const AttendingSelect = ({ eventParticipants, loggedInUser }: Props) => {
    const { subscription } = usePushSubscriptionContext();
    const dialog = useDialog({ defaultOpen: false });
    const selectId = useId();
+   const notAttendingTitleId = useId();
+   const navigation = useNavigation();
+   const isSaving = navigation.formData?.get("intent") === "updateParticipating";
    const $form = useRef<HTMLFormElement>(null);
    const isLoggedInUserParticipating = eventParticipants.find((participant) => participant.userId === loggedInUser.id);
    const usersAttending = eventParticipants
       .filter((participant) => participant.isParticipating)
       .map((participant) => participant.user);
-   const usersNotAttending = eventParticipants
-      .filter((participant) => !participant.isParticipating)
-      .map((participant) => participant.user);
+   const participantsNotAttending = eventParticipants.filter((participant) => !participant.isParticipating);
    return (
       <Form method="PUT" ref={$form}>
          <div className="flex flex-col gap-2">
@@ -95,15 +98,24 @@ export const AttendingSelect = ({ eventParticipants, loggedInUser }: Props) => {
                         );
                      })}
                   </ul>
-                  {usersNotAttending.length > 0 ? (
+                  {participantsNotAttending.length > 0 ? (
                      <>
-                        <Typography variant="h2">Kan ikke</Typography>
-                        <ul className="flex flex-col gap-2">
-                           {usersNotAttending.map((user) => {
+                        <Typography variant="h2" id={notAttendingTitleId}>
+                           Kan ikke
+                        </Typography>
+                        <ul className="flex flex-col gap-2" aria-labelledby={notAttendingTitleId}>
+                           {participantsNotAttending.map(({ user, notAttendingReason }) => {
                               return (
                                  <li key={user.id} className="flex gap-2 items-center">
                                     <AvatarUser user={user} />
-                                    {user.name}
+                                    <div className="min-w-0">
+                                       {user.name}
+                                       {notAttendingReason ? (
+                                          <Typography variant="mutedText" className="wrap-break-word">
+                                             {notAttendingReason}
+                                          </Typography>
+                                       ) : null}
+                                    </div>
                                  </li>
                               );
                            })}
@@ -112,6 +124,28 @@ export const AttendingSelect = ({ eventParticipants, loggedInUser }: Props) => {
                   ) : null}
                </Dialog>
             </div>
+            {isLoggedInUserParticipating?.isParticipating === false ? (
+               <FormItem name="reason">
+                  <FormLabel>Hvorfor kan du ikke? (valgfritt)</FormLabel>
+                  <div className="flex gap-2">
+                     <FormControl
+                        render={(props) => (
+                           <Input
+                              {...props}
+                              className="max-w-md"
+                              defaultValue={isLoggedInUserParticipating.notAttendingReason ?? ""}
+                              maxLength={maxReasonLength}
+                              autoComplete="off"
+                           />
+                        )}
+                     />
+                     <Button type="submit" isLoading={isSaving}>
+                        Lagre
+                     </Button>
+                  </div>
+                  <FormDescription>Alle som kan se arrangementet kan se grunnen</FormDescription>
+               </FormItem>
+            ) : null}
             {subscription ? (
                <FormItem name="subscribed">
                   <div className="p-1 flex justify-between items-center w-fit gap-2">

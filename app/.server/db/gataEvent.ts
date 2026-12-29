@@ -274,14 +274,15 @@ export const updateIsUserParticipating = async (
    eventId: number,
    userId: string,
    isParticipating: boolean | null,
-   unsubscribed: boolean
+   unsubscribed: boolean,
+   notAttendingReason: string | null = null
 ) => {
    await db
       .insert(eventParticipants)
-      .values({ eventId, userId, isParticipating, unsubscribed })
+      .values({ eventId, userId, isParticipating, unsubscribed, notAttendingReason })
       .onConflictDoUpdate({
          target: [eventParticipants.eventId, eventParticipants.userId],
-         set: { isParticipating, unsubscribed },
+         set: { isParticipating, unsubscribed, notAttendingReason },
       });
 };
 

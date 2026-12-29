@@ -17,11 +17,13 @@ export const updateParticipatingAndNotify = async (
    loggedInUser: User,
    eventId: number,
    status: "going" | "notGoing" | undefined,
-   unsubscribed: boolean
+   unsubscribed: boolean,
+   reason: string | undefined
 ) => {
    const oldEventParticipant = await getEventParticipant(eventId, loggedInUser.id);
    const isParticipating = status ? status === "going" : null;
-   await updateIsUserParticipating(eventId, loggedInUser.id, isParticipating, unsubscribed);
+   const notAttendingReason = status === "notGoing" && reason ? reason : null;
+   await updateIsUserParticipating(eventId, loggedInUser.id, isParticipating, unsubscribed, notAttendingReason);
 
    if (isParticipating !== null && oldEventParticipant?.isParticipating !== isParticipating) {
       const event = await getEvent(eventId);

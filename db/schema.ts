@@ -294,6 +294,7 @@ export const eventParticipants = sqliteTable(
          .notNull()
          .references(() => user.id, { onDelete: "cascade" }),
       isParticipating: integer("is_participating", { mode: "boolean" }),
+      notAttendingReason: text("not_attending_reason"),
       unsubscribed: integer("unsubscribed", { mode: "boolean" }).notNull().default(false),
    },
    (table) => ({ pk: primaryKey({ columns: [table.eventId, table.userId] }) })

@@ -30,7 +30,7 @@ import type { Route } from "./+types/route";
 import { AttendingSelect } from "./AttendingSelect";
 import { EventMenu } from "./EventMenu";
 import { EventOrganizers } from "./EventOrganizers";
-import { eventSchema, likeImageSchema } from "../../utils/schemas/eventSchema";
+import { eventSchema, likeImageSchema, maxReasonLength } from "../../utils/schemas/eventSchema";
 
 export const meta = ({ data }: Route.MetaArgs) => {
    return [{ title: `${data.event.title} - Gata` }];
@@ -56,6 +56,7 @@ const organizersUpdateSchema = zfd.formData({
 const updateParticipatingSchema = zfd.formData({
    status: zfd.text(z.enum(["going", "notGoing"]).optional()),
    subscribed: zfd.checkbox(),
+   reason: zfd.text(z.string().trim().max(maxReasonLength).optional()),
 });
 
 export const action = async ({ request, params }: Route.ActionArgs) => {
@@ -65,8 +66,8 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
    const intent = formData.get("intent") as string;
    const event = await getEvent(eventId);
    if (intent === "updateParticipating") {
-      const { status, subscribed } = updateParticipatingSchema.parse(formData);
-      await updateParticipatingAndNotify(loggedInUser, eventId, status, !subscribed);
+      const { status, subscribed, reason } = updateParticipatingSchema.parse(formData);
+      await updateParticipatingAndNotify(loggedInUser, eventId, status, !subscribed, reason);
       return { ok: true };
    }
 
