@@ -1,6 +1,6 @@
 import { isCorrectPassword } from "~/.server/db/password";
 import { findExternalUserForLogin } from "~/.server/db/user";
-import type { Auth0User } from "~/types/Auth0User";
+import type { LoginProfile } from "~/types/LoginProfile";
 import { normalizeEmail } from "~/utils/emailUtils";
 
 import { sendEmails } from "./email";
@@ -55,7 +55,7 @@ export const checkPassword = async (request: Request, email: string, password: s
 };
 
 /** Only call this when the person has proven that they own the email */
-export const getLoginProfile = async (verifiedEmail: string): Promise<Auth0User | "conflict"> => {
+export const getLoginProfile = async (verifiedEmail: string): Promise<LoginProfile | "conflict"> => {
    const externalUser = await findExternalUserForLogin(verifiedEmail);
    if (externalUser === "conflict") {
       return "conflict";

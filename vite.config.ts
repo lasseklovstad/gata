@@ -47,9 +47,6 @@ export default defineConfig((config) => ({
          APP_DATABASE_URL: "sqlite_test.db",
          RESEND_API_KEY: "test_key",
          AUTH0_COOKIE_SECRET: "test_secret",
-         GOOGLE_CLIENT_ID: "test_client",
-         GOOGLE_CLIENT_SECRET: "test_client_secret",
-         GOOGLE_CALLBACK: "http://localhost:3000/login/google-callback",
       },
    },
 }));

@@ -11,17 +11,8 @@ const schema = z.object({
    PWA_PRIVATE_KEY: z.string(),
    IMAGE_DIR: z.string(),
    SENTRY_DSN: z.string(),
-   // Auth0 authentication
-   AUTH0_DOMAIN: z.string(),
-   AUTH0_CLIENT_ID: z.string(),
-   AUTH0_AUDIENCE: z.string(),
-   AUTH0_CLIENT_SECRET: z.string(),
+   // Signs the sessions. Named after Auth0, which used to handle logins.
    AUTH0_COOKIE_SECRET: z.string(),
-   AUTH0_CALLBACK: z.string(),
-   // Google login. The button is hidden until all three are set.
-   GOOGLE_CLIENT_ID: z.string().optional(),
-   GOOGLE_CLIENT_SECRET: z.string().optional(),
-   GOOGLE_CALLBACK: z.string().optional(),
    //Versioning
    COMMIT_SHA: z.string().optional(),
    // Blob storage for uploading files

@@ -118,16 +118,18 @@ export function Layout({ children }: ComponentProps<never>) {
 }
 
 export const loader = async ({ request }: Route.LoaderArgs) => {
-   const auth0User = await getUserSession(request);
-   if (auth0User) {
+   const sessionUser = await getUserSession(request);
+   if (sessionUser) {
       // Record activity here rather than on login: the 400-day session cookie
       // means actual logins are rare, so this is what keeps "Sist aktiv" fresh.
-      await updateExternalUserLastSeen(auth0User.id);
+      await updateExternalUserLastSeen(sessionUser.id);
    }
-   const loggedInUser = auth0User ? (await getOptionalUserFromExternalUserId(auth0User.id)) || undefined : undefined;
+   const loggedInUser = sessionUser
+      ? (await getOptionalUserFromExternalUserId(sessionUser.id)) || undefined
+      : undefined;
 
    return {
-      auth0User,
+      sessionUser,
       loggedInUser,
       ENV: getEnv(),
    };
@@ -184,13 +186,13 @@ export const action = async ({ request }: Route.ActionArgs) => {
    throw badRequest("Invalid intent");
 };
 
-export default function App({ loaderData: { auth0User, loggedInUser, ENV } }: Route.ComponentProps) {
+export default function App({ loaderData: { sessionUser, loggedInUser, ENV } }: Route.ComponentProps) {
    useRevalidateOnFocus();
 
    return (
       <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY}>
          <div className="flex flex-col min-h-lvh">
-            <ResponsiveAppBar isLoggedIn={!!auth0User} loggedInUser={loggedInUser} />
+            <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />
             <main className="mb-8 max-w-[1000px] w-full me-auto ms-auto px-4">
                <Outlet />
             </main>

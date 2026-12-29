@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, isNull, notInArray, or, sql } from "driz
 
 import { db } from "db/config.server";
 import { contingent, externalUser, responsibilityYear, role, user, userRoles } from "db/schema";
-import type { Auth0User } from "~/types/Auth0User";
+import type { LoginProfile } from "~/types/LoginProfile";
 import { normalizeEmail } from "~/utils/emailUtils";
 import { RoleName } from "~/utils/roleUtils";
 
@@ -79,7 +79,7 @@ const getExternalUsersByEmail = (email: string) => {
 
 /**
  * Finds who to log in as when someone has proven that they own an email.
- * The same email can belong to several external users, e.g. from both Google and Auth0.
+ * The same email can belong to several external users, e.g. from when members could log in with both Google and Facebook.
  * @returns undefined for a new email, "conflict" if the email leads to different users
  */
 export const findExternalUserForLogin = async (email: string) => {
@@ -108,7 +108,7 @@ export const getResponsibilityYears = (userId: string) => {
    });
 };
 
-export const insertOrUpdateExternalUser = async ({ email, id, name, photo }: Auth0User) => {
+export const insertOrUpdateExternalUser = async ({ email, id, name, photo }: LoginProfile) => {
    const values = {
       email,
       lastSeen: sql`(CURRENT_TIMESTAMP)`,
@@ -146,17 +146,17 @@ export const getNumberOfAdmins = async () => {
       .where(eq(role.roleName, RoleName.Admin));
 };
 
-export const insertUser = async (auth0UserId: string, roleName?: RoleName) => {
-   const [externalUserResult] = await db.select().from(externalUser).where(eq(externalUser.id, auth0UserId));
+export const insertUser = async (externalUserId: string, roleName?: RoleName) => {
+   const [externalUserResult] = await db.select().from(externalUser).where(eq(externalUser.id, externalUserId));
    const [createdUser] = await db
       .insert(user)
       .values({
-         primaryExternalUserId: auth0UserId,
+         primaryExternalUserId: externalUserId,
          name: externalUserResult.name,
          picture: externalUserResult.picture ?? "/no-profile.jpg",
       })
       .returning({ id: user.id });
-   await db.update(externalUser).set({ userId: createdUser.id }).where(eq(externalUser.id, auth0UserId));
+   await db.update(externalUser).set({ userId: createdUser.id }).where(eq(externalUser.id, externalUserId));
    if (roleName !== undefined) {
       const [userRole] = await db.selectDistinct().from(role).where(eq(role.roleName, roleName));
       await db.insert(userRoles).values({ usersId: createdUser.id, roleId: userRole.id });

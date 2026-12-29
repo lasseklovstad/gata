@@ -24,7 +24,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 
 export default function Home({ loaderData: { reports, events } }: Route.ComponentProps) {
    const rootLoaderData = useRootLoader();
-   if (rootLoaderData?.auth0User) {
+   if (rootLoaderData?.sessionUser) {
       if (rootLoaderData.loggedInUser && isMember(rootLoaderData.loggedInUser) && reports && events) {
          return <News reports={reports} loggedInUser={rootLoaderData.loggedInUser} events={events} />;
       } else {

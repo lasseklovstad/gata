@@ -41,7 +41,6 @@ export const action = async ({ request }: Route.ActionArgs) => {
       return { message: CONFLICT_MESSAGE };
    }
    return logIn(request, profile, {
-      method: "email",
       hasTypedCode: true,
       shouldChoosePassword: pendingCode.shouldChoosePassword || !(await hasPassword(result.email)),
    });

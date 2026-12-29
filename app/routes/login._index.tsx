@@ -1,4 +1,4 @@
-import { Form, href, redirect, useNavigation } from "react-router";
+import { Form, redirect, useNavigation } from "react-router";
 
 import { checkPassword, getLoginProfile, sendLoginCode } from "~/.server/services/login";
 import { PageLayout } from "~/components/PageLayout";
@@ -7,7 +7,6 @@ import { FormControl, FormItem, FormLabel, FormMessage, FormProvider } from "~/c
 import { Input } from "~/components/ui/input";
 import { Typography } from "~/components/ui/typography";
 import { getUserSession, logIn, redirectToCodePage } from "~/utils/auth.server";
-import { isGoogleLoginEnabled } from "~/utils/google.server";
 import { CONFLICT_MESSAGE, SEND_CODE_ERRORS } from "~/utils/loginMessages";
 import { loginIntent, loginSchema } from "~/utils/schemas/loginSchema";
 import { transformErrorResponse } from "~/utils/validateUtils";
@@ -18,10 +17,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    if (await getUserSession(request)) {
       return redirect("/home");
    }
-   return {
-      isGoogleEnabled: isGoogleLoginEnabled(),
-      hasGoogleError: new URL(request.url).searchParams.get("error") === "google",
-   };
+   return null;
 };
 
 export const action = async ({ request }: Route.ActionArgs) => {
@@ -58,29 +54,17 @@ export const action = async ({ request }: Route.ActionArgs) => {
    if (profile === "conflict") {
       return { message: CONFLICT_MESSAGE };
    }
-   return logIn(request, profile, { method: "email" });
+   return logIn(request, profile);
 };
 
-export default function Login({ loaderData: { isGoogleEnabled, hasGoogleError }, actionData }: Route.ComponentProps) {
+export default function Login({ actionData }: Route.ComponentProps) {
    const navigation = useNavigation();
    const submittingIntent = navigation.formData?.get("intent");
-   const message =
-      actionData && "message" in actionData
-         ? actionData.message
-         : hasGoogleError && !actionData
-           ? "Klarte ikke logge inn med Google. Prøv igjen, eller få en kode på e-post."
-           : undefined;
+   const message = actionData && "message" in actionData ? actionData.message : undefined;
 
    return (
       <PageLayout className="max-w-md mx-auto w-full space-y-6">
          <Typography variant="h1">Logg inn</Typography>
-         {isGoogleEnabled && (
-            <Form method="POST" action={href("/login/google")}>
-               <Button type="submit" variant="outline" className="w-full">
-                  Fortsett med Google
-               </Button>
-            </Form>
-         )}
          <Form method="POST" noValidate>
             <FormProvider errors={actionData && "errors" in actionData ? actionData.errors : undefined}>
                <FormItem name="email">
@@ -130,12 +114,6 @@ export default function Login({ loaderData: { isGoogleEnabled, hasGoogleError },
                   Glemt passord?
                </Button>
             </FormProvider>
-         </Form>
-         <Form method="POST" action={href("/login/auth0")} className="border-t pt-4">
-            <Typography variant="mutedText">Får du det ikke til?</Typography>
-            <Button type="submit" variant="link" className="px-0">
-               Bruk gammel innlogging
-            </Button>
          </Form>
       </PageLayout>
    );
