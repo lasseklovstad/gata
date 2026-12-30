@@ -12,6 +12,33 @@ export const EventPage = (page: Page) => {
    const linkPolls = page.getByRole("link", { name: "Avstemninger" });
    const buttonSelectOrganizers = page.getByRole("button", { name: "Velg arrangører" });
 
+   const buttonAnswer = page.getByRole("button", { name: /^(Si ifra om du kommer|Endre svar)/ });
+   const dialogAnswer = page.getByRole("dialog", { name: "Kommer du?" });
+   const selectAnswer = dialogAnswer.getByRole("combobox", { name: "Svar" });
+   const inputReason = dialogAnswer.getByRole("textbox", { name: "Hvorfor kan du ikke?" });
+
+   const saveAnswer = async (answer: "Skal" | "Kan ikke", reason?: string) => {
+      await buttonAnswer.click();
+      await selectAnswer.selectOption(answer);
+      if (reason) {
+         await inputReason.fill(reason);
+      }
+      await dialogAnswer.getByRole("button", { name: "Lagre" }).click();
+      await expect(dialogAnswer).toBeHidden();
+      await expect(buttonAnswer).toHaveAccessibleName(`Endre svar: ${answer}`);
+   };
+
+   const verifyNotAttending = async (userName: string, reason: string) => {
+      await page.getByRole("button", { name: "Se deltakere som deltar" }).click();
+      const dialog = page.getByRole("dialog", { name: "Deltakere som deltar" });
+      // The whole text, so this fails if a reason is shown when none is expected
+      await expect(dialog.getByRole("list", { name: "Kan ikke" }).getByRole("listitem")).toHaveText(
+         `${userName}${reason}`
+      );
+      await dialog.getByRole("button", { name: "Lukk" }).click();
+      await expect(dialog).toBeHidden();
+   };
+
    const deleteEvent = async () => {
       await openMenu("Slett");
       const confirmDialog = new ConfirmModal(page);
@@ -45,5 +72,19 @@ export const EventPage = (page: Page) => {
       }
    };
 
-   return { mainHeading, regionDescription, deleteEvent, openMenu, verifyDescription, linkPolls, selectOrganizers };
+   return {
+      mainHeading,
+      regionDescription,
+      deleteEvent,
+      openMenu,
+      verifyDescription,
+      linkPolls,
+      selectOrganizers,
+      buttonAnswer,
+      dialogAnswer,
+      selectAnswer,
+      inputReason,
+      saveAnswer,
+      verifyNotAttending,
+   };
 };
