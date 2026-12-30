@@ -3,11 +3,11 @@ import type { Area } from "react-easy-crop";
 import { href, Link, useFetcher } from "react-router";
 
 import type { User } from "~/.server/db/user";
-import { useRootLoader, type action } from "~/root";
+import type { action } from "~/root";
 import { useDialog } from "~/utils/dialogUtils";
 import { fetchTokens } from "~/utils/file.client";
 import { uploadNewBlob } from "~/utils/file.utils";
-import { THEME_FETCHER_KEY, useTheme, type Theme } from "~/utils/theme";
+import { changeTheme, useTheme, type Theme } from "~/utils/theme";
 
 import { UserForm } from "./UserForm";
 import { AvatarUser } from "../AvatarUser";
@@ -40,8 +40,7 @@ const themeOptions: { value: Theme; label: string }[] = [
 export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuProps) => {
    const editProfileDialog = useDialog({ defaultOpen: false });
    const fetcher = useFetcher<typeof action>();
-   const themeFetcher = useFetcher({ key: THEME_FETCHER_KEY });
-   const theme = useTheme(useRootLoader()?.theme);
+   const theme = useTheme();
    const formRef = useRef<HTMLFormElement>(null);
    const themeLabelId = useId();
    const [picture, setPicture] = useState<string>();
@@ -118,9 +117,7 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
                      <DropdownMenuRadioGroup
                         aria-labelledby={themeLabelId}
                         value={theme}
-                        onValueChange={(value) =>
-                           void themeFetcher.submit({ theme: value }, { method: "POST", action: href("/api/theme") })
-                        }
+                        onValueChange={(value) => void changeTheme(value as Theme)}
                      >
                         {themeOptions.map(({ value, label }) => (
                            <DropdownMenuRadioItem key={value} value={value}>

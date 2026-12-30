@@ -41,7 +41,6 @@ import { getEnv } from "./utils/env.server";
 import { badRequest } from "./utils/responseUtils";
 import { profileSchema } from "./utils/schemas/profileSchema";
 import { useTheme, type Theme } from "./utils/theme";
-import { getTheme } from "./utils/theme.server";
 import { useRevalidateOnFocus } from "./utils/useRevalidateOnFocus";
 import { transformErrorResponse } from "./utils/validateUtils";
 
@@ -103,7 +102,7 @@ const Document = ({ children, theme, env = {} }: DocumentProps) => {
 
 export function Layout({ children }: ComponentProps<never>) {
    const data = useLoaderData<typeof loader | null>();
-   const theme = useTheme(data?.theme);
+   const theme = useTheme();
    useEffect(() => {
       const standalone = window.matchMedia("(display-mode: standalone)").matches;
       if (!standalone) {
@@ -147,7 +146,6 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    return {
       sessionUser,
       loggedInUser,
-      theme: await getTheme(request),
       ENV: getEnv(),
    };
 };

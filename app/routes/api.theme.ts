@@ -1,5 +1,3 @@
-import { data } from "react-router";
-
 import { badRequest } from "~/utils/responseUtils";
 import { themeSchema } from "~/utils/theme";
 import { serializeTheme } from "~/utils/theme.server";
@@ -11,5 +9,5 @@ export const action = async ({ request }: Route.ActionArgs) => {
    if (!theme.success) {
       throw badRequest("Invalid theme");
    }
-   return data({ ok: true }, { headers: { "Set-Cookie": await serializeTheme(theme.data) } });
+   return new Response(null, { status: 204, headers: { "Set-Cookie": await serializeTheme(theme.data) } });
 };

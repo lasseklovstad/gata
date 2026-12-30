@@ -230,3 +230,11 @@
 .rdp-root {
   --rdp-accent-color: hsl(var(--primary));
 }
+
+/*
+  pulltorefreshjs adds its own styles with black text, which can't be seen in dark mode. They come last and are
+  unlayered, so this must be unlayered and more specific.
+*/
+.ptr--ptr :is(.ptr--text, .ptr--icon) {
+  color: hsl(var(--muted-foreground));
+}
