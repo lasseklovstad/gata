@@ -24,7 +24,7 @@ export const SideBar = ({ items }: Props) => {
 
    return (
       <>
-         <Button onClick={dialog.open} type="button" size="icon">
+         <Button onClick={dialog.open} type="button" variant="header" size="icon">
             <span className="sr-only">Åpne meny</span>
             <Menu />
          </Button>

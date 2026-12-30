@@ -92,7 +92,7 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
             <>
                <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                     <Button aria-label="Åpne meny" size="icon">
+                     <Button aria-label="Åpne meny" variant="header" size="icon">
                         <AvatarUser className="size-10" user={loggedInUser} />
                      </Button>
                   </DropdownMenuTrigger>
@@ -134,7 +134,7 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
             </>
          )}
          {!isAuthenticated && (
-            <Button as={Link} to={href("/login")}>
+            <Button variant="header" as={Link} to={href("/login")}>
                Logg inn
             </Button>
          )}
