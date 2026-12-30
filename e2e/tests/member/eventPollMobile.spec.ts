@@ -188,6 +188,19 @@ test.describe("Event polls mobile", () => {
          await eventPollPage.verifyPollList(name, true, options, ["1", "2"], [false, true]);
       });
 
+      await test.step("Can close the voters after rotating the phone", async () => {
+         const portrait = memberPage.viewportSize()!;
+         await eventPollPage.getButtonVoters(name, "Saft").click();
+         const dialog = memberPage.getByRole("dialog", { name: "Har stemt på Saft (2)" });
+         await expect(dialog).toBeVisible();
+
+         await memberPage.setViewportSize({ width: 844, height: 390 });
+         await expect(eventPollPage.getPollTableForm(name)).toBeVisible();
+         await dialog.getByRole("button", { name: "Lukk" }).click({ timeout: 5000 });
+         await expect(dialog).toBeHidden();
+         await memberPage.setViewportSize(portrait);
+      });
+
       await test.step("See voters when poll is closed", async () => {
          await eventPollPage.editPoll(name, { isActive: false });
          await expect(memberPage.getByRole("list", { name })).toHaveAccessibleDescription("Avstemningen er avsluttet");
