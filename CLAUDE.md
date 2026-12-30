@@ -20,6 +20,14 @@ cd ../gata-<name> && pnpm install --frozen-lockfile
   `pnpm build && SKIP_SETUP=true NODE_ENV=production pnpm exec playwright test e2e/tests/<role>`
 - Full e2e on a fresh DB: `pnpm build && rm -f sqlite.db *StorageState.json && NODE_ENV=production pnpm exec playwright test`
 
+# Letting the user test the app
+
+- Serve the production build, with emails caught in `e2e-mailbox.jsonl` instead of sent:
+  `pnpm build && NODE_ENV=production node --env-file=.env --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs`
+- Login only works over HTTPS or on localhost, because the cookies are `Secure`. To test from another device, use `tailscale serve --bg --https=<port> <port>`, not the plain IP. Never use `tailscale funnel`, which is public.
+- Give the user the URL and the `PLAYWRIGHT_*` test logins from `.env`.
+- When the user is done: stop the server and run `tailscale serve --https=<port> off`.
+
 # Writing tests
 
 - Avoid mocks. Use the real thing: the real SQLite DB, a real browser, and `msw` for third-party APIs we can't call in tests.
