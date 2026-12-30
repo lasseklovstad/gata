@@ -14,6 +14,7 @@ import {
    getEventParticipants,
    getNumberOfImages,
    insertImageLike,
+   updateIsUserUnsubscribed,
    updateOrganizers,
 } from "~/.server/db/gataEvent";
 import { getUsers } from "~/.server/db/user";
@@ -54,9 +55,12 @@ const organizersUpdateSchema = zfd.formData({
 });
 
 const updateParticipatingSchema = zfd.formData({
-   status: zfd.text(z.enum(["going", "notGoing"]).optional()),
-   subscribed: zfd.checkbox(),
+   status: zfd.text(z.enum(["going", "notGoing"])),
    reason: zfd.text(z.string().trim().max(maxReasonLength).optional()),
+});
+
+const updateSubscribedSchema = zfd.formData({
+   subscribed: zfd.checkbox(),
 });
 
 export const action = async ({ request, params }: Route.ActionArgs) => {
@@ -66,8 +70,14 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
    const intent = formData.get("intent") as string;
    const event = await getEvent(eventId);
    if (intent === "updateParticipating") {
-      const { status, subscribed, reason } = updateParticipatingSchema.parse(formData);
-      await updateParticipatingAndNotify(loggedInUser, eventId, status, !subscribed, reason);
+      const { status, reason } = updateParticipatingSchema.parse(formData);
+      await updateParticipatingAndNotify(loggedInUser, eventId, status, reason);
+      return { ok: true };
+   }
+
+   if (intent === "updateSubscribed") {
+      const { subscribed } = updateSubscribedSchema.parse(formData);
+      await updateIsUserUnsubscribed(eventId, loggedInUser.id, !subscribed);
       return { ok: true };
    }
 

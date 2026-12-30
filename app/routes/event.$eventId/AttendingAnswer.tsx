@@ -97,7 +97,6 @@ const AttendingAnswerDialog = ({ participant, onClose }: Props & { onClose: () =
                      <FormDescription>Alle som kan se arrangementet kan se grunnen</FormDescription>
                   </FormItem>
                ) : null}
-               {participant?.unsubscribed ? null : <input hidden readOnly name="subscribed" value="on" />}
             </FormProvider>
             <DialogFooter>
                <Button type="submit" name="intent" value="updateParticipating" isLoading={fetcher.state !== "idle"}>

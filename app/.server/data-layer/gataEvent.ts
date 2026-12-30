@@ -16,16 +16,15 @@ import { sendPushNotification } from "../services/pushNoticiationService";
 export const updateParticipatingAndNotify = async (
    loggedInUser: User,
    eventId: number,
-   status: "going" | "notGoing" | undefined,
-   unsubscribed: boolean,
+   status: "going" | "notGoing",
    reason: string | undefined
 ) => {
    const oldEventParticipant = await getEventParticipant(eventId, loggedInUser.id);
-   const isParticipating = status ? status === "going" : null;
+   const isParticipating = status === "going";
    const notAttendingReason = status === "notGoing" && reason ? reason : null;
-   await updateIsUserParticipating(eventId, loggedInUser.id, isParticipating, unsubscribed, notAttendingReason);
+   await updateIsUserParticipating(eventId, loggedInUser.id, isParticipating, notAttendingReason);
 
-   if (isParticipating !== null && oldEventParticipant?.isParticipating !== isParticipating) {
+   if (oldEventParticipant?.isParticipating !== isParticipating) {
       const event = await getEvent(eventId);
       const subscriptions = await getAllSubscriptionsNotUnsubscribedEvent(eventId, loggedInUser.id);
 

@@ -16,7 +16,6 @@ import { Typography } from "~/components/ui/typography";
 import { useDialog } from "~/utils/dialogUtils";
 
 import { AttendingAnswer } from "./AttendingAnswer";
-import { getAttendingStatus } from "./attendingStatus";
 
 type Props = {
    eventParticipants: EventParticipant[];
@@ -34,13 +33,10 @@ export const Attending = ({ eventParticipants, loggedInUser }: Props) => {
       .map((participant) => participant.user);
    const participantsNotAttending = eventParticipants.filter((participant) => !participant.isParticipating);
 
-   // The action saves the whole answer, so the current one is sent along
    const saveSubscribed = (subscribed: boolean) =>
       void fetcher.submit(
          {
-            intent: "updateParticipating",
-            status: getAttendingStatus(loggedInParticipant) ?? "",
-            reason: loggedInParticipant?.notAttendingReason ?? "",
+            intent: "updateSubscribed",
             // Like a checkbox, it is left out when off
             ...(subscribed ? { subscribed: "on" } : {}),
          },
