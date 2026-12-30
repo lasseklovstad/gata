@@ -200,6 +200,24 @@ export const EventPollPage = (page: Page) => {
       }
    };
 
+   const getButtonVoters = (pollName: string, optionText: string) =>
+      page
+         .getByRole("list", { name: pollName })
+         .getByRole("button", { name: `Se hvem som har stemt på ${optionText}` });
+
+   const verifyVotersInDialog = async (pollName: string, optionText: string, voters: string[]) => {
+      await getButtonVoters(pollName, optionText).click();
+      const dialog = page.getByRole("dialog", { name: `Har stemt på ${optionText} (${voters.length})` });
+      await expect(dialog.getByRole("listitem")).toHaveCount(voters.length);
+      for (const voter of voters) {
+         const listItem = dialog.getByRole("listitem").filter({ hasText: voter });
+         await expect(listItem).toBeVisible();
+         await expect(listItem.getByRole("img")).toBeVisible();
+      }
+      await dialog.getByRole("button", { name: "Lukk" }).click();
+      await expect(dialog).toBeHidden();
+   };
+
    const checkListPollOption = async (
       listName: string,
       canSelectMultiple: boolean,
@@ -250,6 +268,8 @@ export const EventPollPage = (page: Page) => {
       editPoll,
       verifyPollTableRowDisabled,
       verifyPollList,
+      getButtonVoters,
+      verifyVotersInDialog,
       checkListPollOption,
       verifyPollListIsDisabled,
       deletePoll,

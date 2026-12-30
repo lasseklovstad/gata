@@ -1,11 +1,10 @@
-import type { ReactNode } from "react";
-
 import type { User } from "~/.server/db/user";
-import { AvatarUserList } from "~/components/AvatarUserList";
 import { Label } from "~/components/ui/label";
 
+import { PollVoters } from "./PollVoters";
+
 type Props<OptionType> = {
-   renderOptionHeader: (option: OptionType) => ReactNode;
+   renderOptionHeader: (option: OptionType) => string;
    options: OptionType[];
    type: "checkbox" | "radio";
    disabled: boolean;
@@ -43,37 +42,42 @@ export const PollFormList = <OptionType extends { id: number; numberOfVotes: num
             const usersSelectedThisOption = usersThatHasVoted.filter((user) =>
                pollVotes.find((vote) => vote.pollOptionId === option.id && user.id === vote.userId)
             );
+            const optionText = renderOptionHeader(option);
+            const inputId = `${id}-list-option-${option.id}`;
             const percentOfVotes = (option.numberOfVotes / numberOfVotes) * 100;
             return (
-               <li key={option.id} className="py-4 px-2">
-                  <Label className="cursor-pointer flex gap-3">
-                     <input
-                        name="options"
-                        defaultChecked={checked}
-                        value={option.id}
-                        className="cursor-pointer size-6"
-                        type={type}
-                        disabled={disabled}
-                        onChange={onChange}
-                     />
-                     <div className="w-full">
-                        <div className="flex justify-between items-center mb-1">
-                           {renderOptionHeader(option)}
-                           <div className="flex items-center gap-1">
-                              {!isAnonymous ? (
-                                 <AvatarUserList aria-label="Brukere som har stemt" users={usersSelectedThisOption} />
-                              ) : null}
-                              <span className="text-xs">{option.numberOfVotes}</span>
+               <li key={option.id} className="relative py-4 px-2 flex gap-3 items-center">
+                  <input
+                     id={inputId}
+                     name="options"
+                     defaultChecked={checked}
+                     value={option.id}
+                     className="relative z-10 cursor-pointer size-6 shrink-0"
+                     type={type}
+                     disabled={disabled}
+                     onChange={onChange}
+                  />
+                  <div className="w-full">
+                     <div className="flex justify-between items-center gap-2 min-h-8 mb-1">
+                        {/* after:inset-0 makes the whole row toggle the vote, except the voters button above it */}
+                        <Label htmlFor={inputId} className="cursor-pointer after:absolute after:inset-0">
+                           {optionText}
+                        </Label>
+                        {!isAnonymous && usersSelectedThisOption.length > 0 ? (
+                           <div className="relative z-10">
+                              <PollVoters optionText={optionText} voters={usersSelectedThisOption} />
                            </div>
-                        </div>
-                        <div className="w-full bg-muted h-2 rounded overflow-hidden">
-                           <div
-                              style={{ width: isNaN(percentOfVotes) ? 0 : `${percentOfVotes}%` }}
-                              className="bg-primary h-2 transition-all duration-1000"
-                           />
-                        </div>
+                        ) : (
+                           <span className="text-xs">{option.numberOfVotes}</span>
+                        )}
                      </div>
-                  </Label>
+                     <div className="w-full bg-muted h-2 rounded overflow-hidden">
+                        <div
+                           style={{ width: isNaN(percentOfVotes) ? 0 : `${percentOfVotes}%` }}
+                           className="bg-primary h-2 transition-all duration-1000"
+                        />
+                     </div>
+                  </div>
                </li>
             );
          })}
