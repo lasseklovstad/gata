@@ -24,7 +24,7 @@ export const SideBar = ({ items }: Props) => {
 
    return (
       <>
-         <Button onClick={dialog.open} type="button" size="icon">
+         <Button onClick={dialog.open} type="button" variant="header" size="icon">
             <span className="sr-only">Åpne meny</span>
             <Menu />
          </Button>
@@ -46,7 +46,7 @@ export const SideBar = ({ items }: Props) => {
                }
             }}
          >
-            <div className="h-full px-3 py-4 overflow-y-auto bg-gray-50">
+            <div className="h-full px-3 py-4 overflow-y-auto bg-gray-50 dark:bg-background">
                <ul className="divide-y">
                   {items.map((item, index) => {
                      return (

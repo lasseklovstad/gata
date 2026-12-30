@@ -71,7 +71,7 @@ export const PollFormList = <OptionType extends { id: number; numberOfVotes: num
                            <span className="text-xs">{option.numberOfVotes}</span>
                         )}
                      </div>
-                     <div className="w-full bg-slate-100 h-2 rounded overflow-hidden">
+                     <div className="w-full bg-muted h-2 rounded overflow-hidden">
                         <div
                            style={{ width: isNaN(percentOfVotes) ? 0 : `${percentOfVotes}%` }}
                            className="bg-primary h-2 transition-all duration-1000"

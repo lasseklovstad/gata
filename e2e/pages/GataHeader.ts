@@ -17,7 +17,7 @@ export class GataHeader {
       this.documentsLink = page.getByRole("link", {
          name: "Aktuelle dokumenter",
       });
-      this.menuButton = page.getByRole("button", { name: "Åpne meny" });
+      this.menuButton = page.getByRole("button", { name: "Åpne meny", exact: true });
       this.menu = page.getByRole("menu");
       this.page = page;
    }
@@ -34,5 +34,13 @@ export class GataHeader {
    async clickMenuItem(name: "Min side") {
       await this.menuButton.click();
       await this.page.getByRole("menuitem", { name }).click();
+   }
+
+   async chooseTheme(name: "System" | "Lys" | "Mørk") {
+      await this.menuButton.click();
+      const saved = this.page.waitForResponse((response) => response.url().includes("/api/theme"));
+      await this.page.getByRole("menuitemradio", { name }).click();
+      await saved;
+      await expect(this.menu).toBeHidden();
    }
 }

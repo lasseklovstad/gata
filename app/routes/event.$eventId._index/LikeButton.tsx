@@ -84,7 +84,10 @@ export const LikeButton = ({
                <ThumbsUp className={size === "normal" ? "size-6" : "size-4"} />
                <span className={size === "normal" ? "" : "sr-only"}>Liker</span>
             </PopoverButton>
-            <PopoverPanel anchor="top" className="flex gap-2 p-2 bg-white rounded shadow-lg border [--anchor-gap:8px]">
+            <PopoverPanel
+               anchor="top"
+               className="flex gap-2 p-2 bg-popover rounded shadow-lg border [--anchor-gap:8px]"
+            >
                {({ close }) => (
                   <ToggleGroup
                      variant="default"
