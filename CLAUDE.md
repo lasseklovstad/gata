@@ -20,6 +20,16 @@ cd ../gata-<name> && pnpm install --frozen-lockfile
   `pnpm build && SKIP_SETUP=true NODE_ENV=production pnpm exec playwright test e2e/tests/<role>`
 - Full e2e on a fresh DB: `pnpm build && rm -f sqlite.db *StorageState.json && NODE_ENV=production pnpm exec playwright test`
 
+# Letting the user test the app
+
+- Serve the production build, with emails caught in `e2e-mailbox.jsonl` instead of sent:
+  `pnpm build && NODE_ENV=production node --env-file=.env --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs`
+- Login only works over HTTPS or on localhost, because the cookies are `Secure`. To test from another device, use `tailscale serve --bg --https=8443 <port>`, not the plain IP. Check `tailscale serve status` first, and pick another HTTPS port if 8443 is taken. It can't be the app's own port. Never use `tailscale funnel`, which is public.
+- Always run `pnpm db:test-users` before handing over. It gives `admin@gataersamla.no` and `medlem@gataersamla.no` the password `gata`, and creates them if they are missing. Run it again after e2e, which sets the longer passwords from `.env`.
+- Give the user the URL and these logins.
+- `serve config denied` means it needs root: ask the user to run the command with `sudo`.
+- When the user is done: stop the server and run `tailscale serve --https=8443 off`.
+
 # Writing tests
 
 - Avoid mocks. Use the real thing: the real SQLite DB, a real browser, and `msw` for third-party APIs we can't call in tests.
