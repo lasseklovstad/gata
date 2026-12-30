@@ -64,7 +64,6 @@ export const Poll = ({ poll, loggedInUser, users, isOrganizer }: Props) => {
 
          <fetcher.Form method="POST">
             <input hidden value={poll.id} name="pollId" readOnly />
-            <input hidden value={loggedInUser.id} name="userId" readOnly />
             <input hidden value="pollVote" name="intent" readOnly />
             <div className="hidden md:block">
                <PollFormTable
@@ -97,7 +96,6 @@ export const Poll = ({ poll, loggedInUser, users, isOrganizer }: Props) => {
          </fetcher.Form>
          <fetcher.Form>
             <input hidden value={poll.id} name="pollId" readOnly />
-            <input hidden value={loggedInUser.id} name="userId" readOnly />
             <input hidden value="pollVote" name="intent" readOnly />
             <div className="block md:hidden">
                <PollFormList
