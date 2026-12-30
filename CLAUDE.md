@@ -24,9 +24,10 @@ cd ../gata-<name> && pnpm install --frozen-lockfile
 
 - Serve the production build, with emails caught in `e2e-mailbox.jsonl` instead of sent:
   `pnpm build && NODE_ENV=production node --env-file=.env --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs`
-- Login only works over HTTPS or on localhost, because the cookies are `Secure`. To test from another device, use `tailscale serve --bg --https=<port> <port>`, not the plain IP. Never use `tailscale funnel`, which is public.
+- Login only works over HTTPS or on localhost, because the cookies are `Secure`. To test from another device, use `tailscale serve --bg --https=8443 <port>`, not the plain IP. Check `tailscale serve status` first, and pick another HTTPS port if 8443 is taken. It can't be the app's own port. Never use `tailscale funnel`, which is public.
 - Give the user the URL and the `PLAYWRIGHT_*` test logins from `.env`.
-- When the user is done: stop the server and run `tailscale serve --https=<port> off`.
+- `serve config denied` means it needs root: ask the user to run the command with `sudo`.
+- When the user is done: stop the server and run `tailscale serve --https=8443 off`.
 
 # Writing tests
 
