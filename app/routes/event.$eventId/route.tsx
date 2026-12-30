@@ -27,7 +27,7 @@ import { badRequest } from "~/utils/responseUtils";
 import { transformErrorResponse } from "~/utils/validateUtils";
 
 import type { Route } from "./+types/route";
-import { AttendingSelect } from "./AttendingSelect";
+import { Attending } from "./Attending";
 import { EventMenu } from "./EventMenu";
 import { EventOrganizers } from "./EventOrganizers";
 import { eventSchema, likeImageSchema, maxReasonLength } from "../../utils/schemas/eventSchema";
@@ -180,7 +180,7 @@ export default function EventPage({
                   </Typography>
                ) : null}
             </section>
-            <AttendingSelect eventParticipants={eventParticipants} loggedInUser={loggedInUser} />
+            <Attending eventParticipants={eventParticipants} loggedInUser={loggedInUser} />
          </div>
          <nav className="border-b-2 mt-6">
             <ul className="flex">

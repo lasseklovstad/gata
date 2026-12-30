@@ -29,7 +29,6 @@ it("saves the reason with a 'Kan ikke' answer and clears it when the answer chan
       notAttendingReason: "Er på ferie",
    });
 
-   // The form still contains the reason when the select changes
    await answer(eventId, { status: "going", reason: "Er på ferie" });
    expect(await getEventParticipant(eventId, userId)).toMatchObject({
       isParticipating: true,
