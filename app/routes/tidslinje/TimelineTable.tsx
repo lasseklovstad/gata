@@ -23,9 +23,9 @@ const eventTypeLabels: Record<string, string> = {
 
 // Event type colors
 const eventTypeColors: Record<string, string> = {
-   "civil-status": "bg-blue-100 text-blue-800",
-   home: "bg-green-100 text-green-800",
-   work: "bg-orange-100 text-orange-800",
+   "civil-status": "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100",
+   home: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100",
+   work: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100",
 };
 
 type TimelineTableProps = {
@@ -124,7 +124,7 @@ export function TimelineTable({ loggedInUser, users, timelineEvents }: TimelineT
                            throw new Error("Could not find user!");
                         }
                         return (
-                           <tr key={event.id} className="hover:bg-gray-50/50 transition-colors">
+                           <tr key={event.id} className="hover:bg-gray-50/50 dark:hover:bg-muted/50 transition-colors">
                               <td className="p-3 whitespace-nowrap">
                                  {new Date(event.eventDate).toLocaleDateString("nb-NO", {
                                     year: "numeric",
@@ -151,11 +151,11 @@ export function TimelineTable({ loggedInUser, users, timelineEvents }: TimelineT
                               </td>
                               <td className="p-3">
                                  {event.isVerified ? (
-                                    <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded font-medium">
+                                    <span className="text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 px-2 py-1 rounded font-medium">
                                        Verifisert
                                     </span>
                                  ) : (
-                                    <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded font-medium">
+                                    <span className="text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100 px-2 py-1 rounded font-medium">
                                        Ikke Verifisert
                                     </span>
                                  )}

@@ -93,11 +93,11 @@ export const TimelineList = ({ loggedInUser, users, timelineEvents }: Props) => 
                            <Typography variant="h4">{eventTypeLabels[event.eventType]}</Typography>
                            <div className="flex items-center gap-2">
                               {event.isVerified ? (
-                                 <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                                 <span className="text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 px-2 py-1 rounded">
                                     Verifisert
                                  </span>
                               ) : (
-                                 <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded">
+                                 <span className="text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100 px-2 py-1 rounded">
                                     Ikke Verifisert
                                  </span>
                               )}

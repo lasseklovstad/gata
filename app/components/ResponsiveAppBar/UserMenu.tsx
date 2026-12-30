@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Area } from "react-easy-crop";
 import { href, Link, useFetcher } from "react-router";
 
 import type { User } from "~/.server/db/user";
-import type { action } from "~/root";
+import { useRootLoader, type action } from "~/root";
 import { useDialog } from "~/utils/dialogUtils";
 import { fetchTokens } from "~/utils/file.client";
 import { uploadNewBlob } from "~/utils/file.utils";
+import { THEME_FETCHER_KEY, useTheme, type Theme } from "~/utils/theme";
 
 import { UserForm } from "./UserForm";
 import { AvatarUser } from "../AvatarUser";
@@ -18,6 +19,8 @@ import {
    DropdownMenuContent,
    DropdownMenuItem,
    DropdownMenuLabel,
+   DropdownMenuRadioGroup,
+   DropdownMenuRadioItem,
    DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { FormProvider } from "../ui/form";
@@ -28,10 +31,19 @@ type UserMenuProps = {
    loggedInUser: User | undefined;
 };
 
+const themeOptions: { value: Theme; label: string }[] = [
+   { value: "system", label: "System" },
+   { value: "light", label: "Lys" },
+   { value: "dark", label: "Mørk" },
+];
+
 export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuProps) => {
    const editProfileDialog = useDialog({ defaultOpen: false });
    const fetcher = useFetcher<typeof action>();
+   const themeFetcher = useFetcher({ key: THEME_FETCHER_KEY });
+   const theme = useTheme(useRootLoader()?.theme);
    const formRef = useRef<HTMLFormElement>(null);
+   const themeLabelId = useId();
    const [picture, setPicture] = useState<string>();
    const [crop, setCrop] = useState({ x: 0, y: 0 });
    const [zoom, setZoom] = useState(1);
@@ -102,6 +114,20 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
                      <DropdownMenuItem asChild>
                         <Link to="/privacy">Privacy</Link>
                      </DropdownMenuItem>
+                     <DropdownMenuLabel id={themeLabelId}>Tema</DropdownMenuLabel>
+                     <DropdownMenuRadioGroup
+                        aria-labelledby={themeLabelId}
+                        value={theme}
+                        onValueChange={(value) =>
+                           void themeFetcher.submit({ theme: value }, { method: "POST", action: href("/api/theme") })
+                        }
+                     >
+                        {themeOptions.map(({ value, label }) => (
+                           <DropdownMenuRadioItem key={value} value={value}>
+                              {label}
+                           </DropdownMenuRadioItem>
+                        ))}
+                     </DropdownMenuRadioGroup>
                      <DropdownMenuLabel>Rolle: {roleText}</DropdownMenuLabel>
                   </DropdownMenuContent>
                </DropdownMenu>

@@ -91,7 +91,7 @@ export const TextareaWithAutocomplete = ({
             {filteredPeople.length > 0 ? (
                <ComboboxOptions
                   static
-                  className="border bg-white rounded"
+                  className="border bg-popover rounded"
                   anchor={{
                      to: "bottom start",
                      gap: `${caretCoordinates && rect ? caretCoordinates.top + caretCoordinates.height - rect.height : 0}px`,
@@ -99,7 +99,11 @@ export const TextareaWithAutocomplete = ({
                   }}
                >
                   {filteredPeople.map((person) => (
-                     <ComboboxOption key={person.id} value={person} className="data-focus:bg-blue-100 p-2 flex gap-2">
+                     <ComboboxOption
+                        key={person.id}
+                        value={person}
+                        className="data-focus:bg-blue-100 dark:data-focus:bg-blue-900 p-2 flex gap-2"
+                     >
                         <AvatarUser user={person} className="size-6" />
                         {person.name}
                      </ComboboxOption>

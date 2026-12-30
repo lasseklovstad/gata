@@ -160,7 +160,7 @@ export default function EventPage({
                <Typography variant="mutedText">Arrangører: {organizers.map((user) => user.name).join(", ")}</Typography>
             ) : null}
 
-            <section className="bg-slate-100 rounded p-2 border" aria-labelledby={descriptionTitleId}>
+            <section className="bg-muted rounded p-2 border" aria-labelledby={descriptionTitleId}>
                <Typography variant="h4" as="h2" id={descriptionTitleId}>
                   Beskrivelse
                </Typography>

@@ -1,7 +1,21 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+/*
+  `data-theme` is set on <html> in root.tsx. "system" follows the device, and is handled here instead of
+  in JavaScript so the first paint is right.
+*/
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
 
 @custom-variant aria-current (&[aria-current="page"]);
 
@@ -143,36 +157,37 @@
     --ring: 209 62% 50%;
 
     --radius: 0.5rem;
-  }
 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    color-scheme: light;
 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    @variant dark {
+      color-scheme: dark;
 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+      --background: 222.2 84% 4.9%;
+      --foreground: 210 40% 98%;
 
-    --primary: 209 62% 50%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+      --card: 222.2 84% 4.9%;
+      --card-foreground: 210 40% 98%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+      --popover: 222.2 84% 4.9%;
+      --popover-foreground: 210 40% 98%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+      --primary: 209 62% 50%;
+      --primary-foreground: 222.2 47.4% 11.2%;
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+      --secondary: 217.2 32.6% 17.5%;
+      --secondary-foreground: 210 40% 98%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+      --muted: 217.2 32.6% 17.5%;
+      --muted-foreground: 215 20.2% 65.1%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+      --accent: 217.2 32.6% 17.5%;
+      --accent-foreground: 210 40% 98%;
+
+      --border: 217.2 32.6% 17.5%;
+      --input: 217.2 32.6% 17.5%;
+      --ring: 212.7 26.8% 83.9%;
+    }
   }
 }
 
@@ -182,6 +197,11 @@
   }
 
   body {
+    @apply bg-background text-foreground;
+  }
+
+  /* Browsers give <dialog> its own colors instead of inheriting them */
+  dialog {
     @apply bg-background text-foreground;
   }
 
