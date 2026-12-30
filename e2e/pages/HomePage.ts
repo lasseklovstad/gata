@@ -32,7 +32,12 @@ export const HomePage = (page: Page) => {
    const welcomeTitle = page.getByRole("heading", { name: "Velkommen" });
    const memberWelcomeTitle = page.getByRole("heading", { name: "Nyheter" });
    const newsList = page.getByRole("list", { name: "Nyheter" });
-   const listEvents = page.getByRole("list", { name: "Arrangement" });
+   const regionEvents = page.getByRole("region", { name: "Arrangement" });
+   const eventLinks = regionEvents.locator('a[href^="/event/"]');
+   const nextEvent = regionEvents.getByRole("article");
+   const listActivity = page.getByRole("list", { name: "Siste aktivitet" });
+   const linkPastEvents = page.getByRole("link", { name: "Tidligere arrangementer" });
+   const listPastEvents = page.getByRole("list", { name: "Tidligere arrangementer" });
    const addNewsButton = page.getByRole("link", { name: "Nytt innlegg" });
    const buttonCreateEvent = page.getByRole("link", { name: "Nytt Arrangement" });
    const nonMemberInformationText = page.getByText("Du må være medlem for å se nyheter");
@@ -44,7 +49,15 @@ export const HomePage = (page: Page) => {
    }
 
    function getEventLink(name: string) {
-      return listEvents.getByRole("link", { name });
+      return eventLinks.filter({ hasText: name });
+   }
+
+   function getEventList(name: "Kommende" | "Uten dato") {
+      return regionEvents.getByRole("list", { name });
+   }
+
+   function getAnswerButton(name: "Kommer" | "Kan ikke") {
+      return nextEvent.getByRole("button", { name });
    }
 
    async function gotoEvent(name: string) {
@@ -89,14 +102,13 @@ export const HomePage = (page: Page) => {
    }
 
    async function deleteAllEvents() {
-      const items = listEvents.getByRole("listitem");
-      const count = await items.count();
+      const count = await eventLinks.count();
       const eventPage = EventPage(page);
       for (let i = count - 1; i >= 0; i--) {
-         await items.nth(i).getByRole("link").click();
+         await eventLinks.nth(i).click();
          await eventPage.deleteEvent();
          await expect(memberWelcomeTitle).toBeVisible();
-         await expect(items).toHaveCount(i);
+         await expect(eventLinks).toHaveCount(i);
       }
    }
 
@@ -134,5 +146,11 @@ export const HomePage = (page: Page) => {
       deleteAllEvents,
       gotoEvent,
       getEventLink,
+      getEventList,
+      getAnswerButton,
+      nextEvent,
+      listActivity,
+      linkPastEvents,
+      listPastEvents,
    };
 };

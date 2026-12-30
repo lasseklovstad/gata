@@ -214,6 +214,8 @@ export const poll = sqliteTable("poll", {
    canAddSuggestions: integer("can_add_suggestions", { mode: "boolean" }).notNull(),
    isAnonymous: integer("is_anonymous", { mode: "boolean" }).notNull(),
    isActive: integer("is_active", { mode: "boolean" }).default(true).notNull(),
+   // Missing on polls from before the column was added. SQLite can't add a column that defaults to the current time.
+   createdAt: text("created_at").$defaultFn(() => sql`(CURRENT_TIMESTAMP)`),
 });
 
 export const pollOption = sqliteTable("poll_option", {
@@ -231,9 +233,11 @@ export const cloudinaryImage = sqliteTable("cloudinary_image", {
    height: integer("height").notNull(),
    isDeleted: integer("is_deleted", { mode: "boolean" }).notNull().default(false),
    type: text("type"),
+   // Missing on images from before the column was added, see poll.createdAt
+   uploadedAt: text("uploaded_at").$defaultFn(() => sql`(CURRENT_TIMESTAMP)`),
 });
 
-export type CloudinaryImage = Omit<typeof cloudinaryImage.$inferSelect, "isDeleted">;
+export type CloudinaryImage = Omit<typeof cloudinaryImage.$inferSelect, "isDeleted" | "uploadedAt">;
 
 export const imageLikes = sqliteTable(
    "image_likes",
