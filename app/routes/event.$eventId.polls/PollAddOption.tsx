@@ -8,6 +8,7 @@ import { Dialog, DialogFooter, DialogHeading } from "~/components/ui/dialog";
 import { FormProvider } from "~/components/ui/form";
 import { useDialog } from "~/utils/dialogUtils";
 
+import { createOptionKey } from "./createOptionKey";
 import { PollFormOptions } from "./PollFormOptions";
 import type { action } from "./route";
 
@@ -20,10 +21,10 @@ export const PollAddOption = ({ poll }: Props) => {
    const dialog = useDialog({ defaultOpen: false });
    const formRef = useRef<HTMLFormElement>(null);
    const [selectedDates, setSelectedDates] = useState<Date[]>([]);
-   const [textOptions, setTextOptions] = useState<string[]>([crypto.randomUUID()]);
+   const [textOptions, setTextOptions] = useState<string[]>([createOptionKey()]);
 
    const handleReset = () => {
-      setTextOptions([crypto.randomUUID()]);
+      setTextOptions([createOptionKey()]);
       setSelectedDates([]);
    };
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { RoleName } from "~/utils/roleUtils";
 
-import { insertEvent, insertEventMessage, insertEventMessageReply, updateIsUserParticipating } from "./gataEvent";
+import { insertEvent, insertEventMessage, insertEventMessageReply, updateIsUserUnsubscribed } from "./gataEvent";
 import {
    getAllSubscriptionsInvolvedInMessage,
    getAllSubscriptionsNotUnsubscribedEvent,
@@ -112,7 +112,7 @@ describe("getAllSubscriptionsNotUnsubscribedEvent", () => {
       const userId3 = await createUserWithSubscription("magnus");
 
       const eventId = await insertEvent({ title: "Test event", createdBy: userId1, description: "" });
-      await updateIsUserParticipating(eventId, userId2, null, true);
+      await updateIsUserUnsubscribed(eventId, userId2, true);
       const result = await getAllSubscriptionsNotUnsubscribedEvent(eventId, userId1);
       expect(result.length).toBe(1);
       expect(result).toStrictEqual(expect.arrayContaining([expect.objectContaining({ userId: userId3 })]));
@@ -123,7 +123,7 @@ describe("getAllSubscriptionsNotUnsubscribedEvent", () => {
       const userId3 = await createUserWithSubscription("magnus");
 
       const eventId = await insertEvent({ title: "Test event", createdBy: userId1, description: "" });
-      await updateIsUserParticipating(eventId, userId2, null, false);
+      await updateIsUserUnsubscribed(eventId, userId2, false);
       const result = await getAllSubscriptionsNotUnsubscribedEvent(eventId, userId1);
       expect(result.length).toBe(2);
       expect(result).toStrictEqual(
@@ -139,7 +139,7 @@ describe("getAllSubscriptionsNotUnsubscribedEvent", () => {
       const userId3 = await createUserWithSubscription("magnus");
 
       const eventId = await insertEvent({ title: "Test event", createdBy: userId1, description: "" });
-      await updateIsUserParticipating(eventId, userId1, null, false);
+      await updateIsUserUnsubscribed(eventId, userId1, false);
       const result = await getAllSubscriptionsNotUnsubscribedEvent(eventId, userId1);
       expect(result.length).toBe(2);
       expect(result).toStrictEqual(

@@ -17,6 +17,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { useDialog } from "~/utils/dialogUtils";
 
+import { createOptionKey } from "./createOptionKey";
 import { PollFormOptions } from "./PollFormOptions";
 import type { action } from "./route";
 
@@ -26,7 +27,7 @@ export const PollNew = () => {
    const formRef = useRef<HTMLFormElement>(null);
    const [type, setType] = useState("");
    const [selectedDates, setSelectedDates] = useState<Date[]>([]);
-   const [textOptions, setTextOptions] = useState<string[]>([crypto.randomUUID()]);
+   const [textOptions, setTextOptions] = useState<string[]>([createOptionKey()]);
 
    const handleTypeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       if (event.target.checked) {
@@ -36,7 +37,7 @@ export const PollNew = () => {
 
    const handleReset = () => {
       setType("");
-      setTextOptions([crypto.randomUUID()]);
+      setTextOptions([createOptionKey()]);
       setSelectedDates([]);
    };
 

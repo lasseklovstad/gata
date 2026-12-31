@@ -34,10 +34,12 @@ export default function ReportPage({ loaderData: { loggedInUser, reports } }: Ro
          <ul aria-labelledby="report-page-title" className="divide-y my-4">
             {reports.map((report) => {
                return (
-                  <li key={report.id} className="hover:bg-blue-50">
+                  <li key={report.id} className="hover:bg-blue-50 dark:hover:bg-blue-950">
                      <Link to={`/reportInfo/${report.id}`} className="w-full p-2 block">
                         <Typography variant="largeText">{report.title}</Typography>
-                        <Typography className="text-gray-500">{report.description}</Typography>
+                        <Typography className="text-gray-500 dark:text-muted-foreground">
+                           {report.description}
+                        </Typography>
                      </Link>
                   </li>
                );

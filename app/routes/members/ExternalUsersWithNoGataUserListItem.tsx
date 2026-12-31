@@ -5,6 +5,7 @@ import type { ExternalUser } from "db/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
+import { formatShortDate } from "~/utils/date.utils";
 
 import type { action } from "./route";
 
@@ -33,8 +34,8 @@ export const ExternalUsersWithNoGataUserListItem = ({ user }: ExternalUsersWithN
          </Avatar>
          <div className="grow">
             <Typography variant="largeText">{user.name}</Typography>
-            <Typography variant="smallText" className="text-gray-500">
-               Sist aktiv: {new Date(user.lastSeen).toLocaleDateString("no")}
+            <Typography variant="smallText" className="text-gray-500 dark:text-muted-foreground">
+               Sist aktiv: {formatShortDate(user.lastSeen)}
             </Typography>
          </div>
 

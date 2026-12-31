@@ -40,6 +40,7 @@ import { getRequiredUser, getUserSession } from "./utils/auth.server";
 import { getEnv } from "./utils/env.server";
 import { badRequest } from "./utils/responseUtils";
 import { profileSchema } from "./utils/schemas/profileSchema";
+import { useTheme, type Theme } from "./utils/theme";
 import { useRevalidateOnFocus } from "./utils/useRevalidateOnFocus";
 import { transformErrorResponse } from "./utils/validateUtils";
 
@@ -67,9 +68,15 @@ export const links: LinksFunction = () => {
    ];
 };
 
-const Document = ({ children, env = {} }: { children: React.ReactNode; env?: Record<string, string | undefined> }) => {
+type DocumentProps = {
+   children: React.ReactNode;
+   theme: Theme;
+   env?: Record<string, string | undefined>;
+};
+
+const Document = ({ children, theme, env = {} }: DocumentProps) => {
    return (
-      <html lang="no">
+      <html lang="no" data-theme={theme}>
          <head>
             <meta charSet="utf-8" />
             <meta name="theme-color" content="#000000" />
@@ -95,6 +102,7 @@ const Document = ({ children, env = {} }: { children: React.ReactNode; env?: Rec
 
 export function Layout({ children }: ComponentProps<never>) {
    const data = useLoaderData<typeof loader | null>();
+   const theme = useTheme();
    useEffect(() => {
       const standalone = window.matchMedia("(display-mode: standalone)").matches;
       if (!standalone) {
@@ -114,7 +122,11 @@ export function Layout({ children }: ComponentProps<never>) {
          PullToRefresh.destroyAll();
       };
    }, []);
-   return <Document env={data?.ENV}>{children}</Document>;
+   return (
+      <Document env={data?.ENV} theme={theme}>
+         {children}
+      </Document>
+   );
 }
 
 export const loader = async ({ request }: Route.LoaderArgs) => {

@@ -14,6 +14,7 @@ import {
    getEventParticipants,
    getNumberOfImages,
    insertImageLike,
+   updateIsUserUnsubscribed,
    updateOrganizers,
 } from "~/.server/db/gataEvent";
 import { getUsers } from "~/.server/db/user";
@@ -27,10 +28,10 @@ import { badRequest } from "~/utils/responseUtils";
 import { transformErrorResponse } from "~/utils/validateUtils";
 
 import type { Route } from "./+types/route";
-import { AttendingSelect } from "./AttendingSelect";
+import { Attending } from "./Attending";
 import { EventMenu } from "./EventMenu";
 import { EventOrganizers } from "./EventOrganizers";
-import { eventSchema, likeImageSchema } from "../../utils/schemas/eventSchema";
+import { eventSchema, likeImageSchema, maxReasonLength } from "../../utils/schemas/eventSchema";
 
 export const meta = ({ data }: Route.MetaArgs) => {
    return [{ title: `${data.event.title} - Gata` }];
@@ -54,7 +55,11 @@ const organizersUpdateSchema = zfd.formData({
 });
 
 const updateParticipatingSchema = zfd.formData({
-   status: zfd.text(z.enum(["going", "notGoing"]).optional()),
+   status: zfd.text(z.enum(["going", "notGoing"])),
+   reason: zfd.text(z.string().trim().max(maxReasonLength).optional()),
+});
+
+const updateSubscribedSchema = zfd.formData({
    subscribed: zfd.checkbox(),
 });
 
@@ -65,8 +70,14 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
    const intent = formData.get("intent") as string;
    const event = await getEvent(eventId);
    if (intent === "updateParticipating") {
-      const { status, subscribed } = updateParticipatingSchema.parse(formData);
-      await updateParticipatingAndNotify(loggedInUser, eventId, status, !subscribed);
+      const { status, reason } = updateParticipatingSchema.parse(formData);
+      await updateParticipatingAndNotify(loggedInUser, eventId, status, reason);
+      return { ok: true };
+   }
+
+   if (intent === "updateSubscribed") {
+      const { subscribed } = updateSubscribedSchema.parse(formData);
+      await updateIsUserUnsubscribed(eventId, loggedInUser.id, !subscribed);
       return { ok: true };
    }
 
@@ -160,7 +171,7 @@ export default function EventPage({
                <Typography variant="mutedText">Arrangører: {organizers.map((user) => user.name).join(", ")}</Typography>
             ) : null}
 
-            <section className="bg-slate-100 rounded p-2 border" aria-labelledby={descriptionTitleId}>
+            <section className="bg-muted rounded p-2 border" aria-labelledby={descriptionTitleId}>
                <Typography variant="h4" as="h2" id={descriptionTitleId}>
                   Beskrivelse
                </Typography>
@@ -179,7 +190,7 @@ export default function EventPage({
                   </Typography>
                ) : null}
             </section>
-            <AttendingSelect eventParticipants={eventParticipants} loggedInUser={loggedInUser} />
+            <Attending eventParticipants={eventParticipants} loggedInUser={loggedInUser} />
          </div>
          <nav className="border-b-2 mt-6">
             <ul className="flex">

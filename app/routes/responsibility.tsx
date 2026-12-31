@@ -40,7 +40,7 @@ export default function ResponsibilityPage({ loaderData: { responsibilities, log
                            <Typography variant="smallText" className="mb-2">
                               Ansvarlig: {usernames.length ? usernames.sort().join(", ") : "Ingen"}
                            </Typography>
-                           <Typography variant="smallText" className="text-gray-500">
+                           <Typography variant="smallText" className="text-gray-500 dark:text-muted-foreground">
                               {description}
                            </Typography>
                         </div>

@@ -34,7 +34,7 @@ export const EventOrganizers = ({ users, organizers }: Props) => {
                      key={user.id}
                      value={user.id}
                      disabled={organizers.length === 1 && isSelected}
-                     className="cursor-default data-selected:bg-blue-200 data-focus:bg-blue-100 py-1 px-2 flex gap-2"
+                     className="cursor-default data-selected:bg-blue-200 data-focus:bg-blue-100 dark:data-selected:bg-blue-800 dark:data-focus:bg-blue-900 py-1 px-2 flex gap-2"
                   >
                      {isSelected ? <Check /> : null} {user.name}
                   </ListboxOption>

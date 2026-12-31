@@ -10,6 +10,7 @@
     "postcss.config.cjs",
     "*.mjs",
     "e2e/mailbox.mjs",
+    "e2e/tailnet.mjs",
     "launch-webkit.js",
     "public/sw.js",
     ".react-router/types/**/*",

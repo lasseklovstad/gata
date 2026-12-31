@@ -1,7 +1,18 @@
-import { relations, sql } from "drizzle-orm";
-import { blob, integer, numeric, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { relations } from "drizzle-orm";
+import { blob, customType, integer, numeric, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import type { RoleName } from "~/utils/roleUtils";
+
+/**
+ * A point in time, stored as ISO 8601 in UTC, like 2026-06-01T10:00:00.000Z. Always the same length, so it sorts as text.
+ * Don't use CURRENT_TIMESTAMP for these columns, since it leaves out the time zone.
+ * Calendar dates, like the day of an event, are not points in time and are stored as yyyy-MM-dd.
+ */
+const timestamp = customType<{ data: Date; driverData: string }>({
+   dataType: () => "text",
+   toDriver: (date) => date.toISOString(),
+   fromDriver: (text) => new Date(text),
+});
 
 export const user = sqliteTable("gata_user", {
    id: text("id")
@@ -19,7 +30,7 @@ export const externalUser = sqliteTable("external_user", {
    name: text("name").notNull(),
    email: text("email").notNull(),
    picture: text("picture"),
-   lastSeen: text("last_seen").notNull(),
+   lastSeen: timestamp("last_seen").notNull(),
    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
 });
 
@@ -80,8 +91,8 @@ export const responsibilityNote = sqliteTable("responsibility_note", {
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
    lastModifiedBy: text("last_modified_by").notNull(),
-   lastModifiedDate: text("last_modified_date")
-      .default(sql`(CURRENT_TIMESTAMP)`)
+   lastModifiedDate: timestamp("last_modified_date")
+      .$defaultFn(() => new Date())
       .notNull(),
    text: text("text").notNull().default(""),
    responsibilityYearId: text("resonsibility_year_id")
@@ -132,13 +143,13 @@ export const gataReport = sqliteTable("gata_report", {
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
    content: text("content"),
-   createdDate: text("created_date")
-      .default(sql`(CURRENT_TIMESTAMP)`)
+   createdDate: timestamp("created_date")
+      .$defaultFn(() => new Date())
       .notNull(),
    description: text("description").default("").notNull(),
    lastModifiedBy: text("last_modified_by").notNull(),
-   lastModifiedDate: text("last_modified_date")
-      .default(sql`(CURRENT_TIMESTAMP)`)
+   lastModifiedDate: timestamp("last_modified_date")
+      .$defaultFn(() => new Date())
       .notNull(),
    title: text("title").notNull(),
    type: integer("type").notNull(),
@@ -162,8 +173,8 @@ export const userTimelineEvent = sqliteTable("user_timeline_event", {
    longitude: numeric("longitude", { mode: "number" }),
    latitude: numeric("latitude", { mode: "number" }),
    isVerified: integer("is_verified", { mode: "boolean" }).default(false).notNull(),
-   createdAt: text("created_at")
-      .default(sql`(CURRENT_TIMESTAMP)`)
+   createdAt: timestamp("created_at")
+      .$defaultFn(() => new Date())
       .notNull(),
    createdBy: text("created_by")
       .notNull()
@@ -214,6 +225,8 @@ export const poll = sqliteTable("poll", {
    canAddSuggestions: integer("can_add_suggestions", { mode: "boolean" }).notNull(),
    isAnonymous: integer("is_anonymous", { mode: "boolean" }).notNull(),
    isActive: integer("is_active", { mode: "boolean" }).default(true).notNull(),
+   // Missing on polls from before the column was added.
+   createdAt: timestamp("created_at").$defaultFn(() => new Date()),
 });
 
 export const pollOption = sqliteTable("poll_option", {
@@ -231,9 +244,11 @@ export const cloudinaryImage = sqliteTable("cloudinary_image", {
    height: integer("height").notNull(),
    isDeleted: integer("is_deleted", { mode: "boolean" }).notNull().default(false),
    type: text("type"),
+   // Missing on images from before the column was added, see poll.createdAt
+   uploadedAt: timestamp("uploaded_at").$defaultFn(() => new Date()),
 });
 
-export type CloudinaryImage = Omit<typeof cloudinaryImage.$inferSelect, "isDeleted">;
+export type CloudinaryImage = Omit<typeof cloudinaryImage.$inferSelect, "isDeleted" | "uploadedAt">;
 
 export const imageLikes = sqliteTable(
    "image_likes",
@@ -294,6 +309,7 @@ export const eventParticipants = sqliteTable(
          .notNull()
          .references(() => user.id, { onDelete: "cascade" }),
       isParticipating: integer("is_participating", { mode: "boolean" }),
+      notAttendingReason: text("not_attending_reason"),
       unsubscribed: integer("unsubscribed", { mode: "boolean" }).notNull().default(false),
    },
    (table) => ({ pk: primaryKey({ columns: [table.eventId, table.userId] }) })
@@ -329,9 +345,9 @@ export const messages = sqliteTable("messages", {
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
    message: text("message").notNull(),
-   dateTime: text("date_time")
+   dateTime: timestamp("date_time")
       .notNull()
-      .default(sql`(CURRENT_TIMESTAMP)`),
+      .$defaultFn(() => new Date()),
 });
 
 export const messagesRelations = relations(messages, ({ one, many }) => ({

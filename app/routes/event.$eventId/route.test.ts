@@ -1,0 +1,76 @@
+import { expect, it } from "vitest";
+
+import { getEventParticipant, insertEvent } from "~/.server/db/gataEvent";
+import { insertOrUpdateExternalUser, insertUser } from "~/.server/db/user";
+import { sessionStorage } from "~/utils/auth.server";
+import { RoleName } from "~/utils/roleUtils";
+
+import { action } from "./route";
+
+const submit = async (eventId: number, fields: Record<string, string>) => {
+   const session = await sessionStorage.getSession();
+   session.set("user", { id: "kari", email: "kari@example.com", name: "kari", photo: undefined });
+   const request = new Request(`http://localhost/event/${eventId}`, {
+      method: "PUT",
+      headers: { Cookie: (await sessionStorage.commitSession(session)).split(";")[0] },
+      body: new URLSearchParams(fields),
+   });
+   return action({ request, params: { eventId: String(eventId) } } as Parameters<typeof action>[0]);
+};
+
+const answer = (eventId: number, fields: { status: "going" | "notGoing"; reason?: string }) =>
+   submit(eventId, { intent: "updateParticipating", ...fields });
+
+// Like a checkbox, subscribed is left out when off
+const setSubscribed = (eventId: number, subscribed: boolean) =>
+   submit(eventId, { intent: "updateSubscribed", ...(subscribed ? { subscribed: "on" } : {}) });
+
+const createMemberAndEvent = async () => {
+   await insertOrUpdateExternalUser({ id: "kari", email: "kari@example.com", name: "kari", photo: undefined });
+   const userId = await insertUser("kari", RoleName.Member);
+   const eventId = await insertEvent({ title: "Hyttetur", description: "", createdBy: userId });
+   return { userId, eventId };
+};
+
+it("saves the reason with a 'Kan ikke' answer and clears it when the answer changes to 'Skal'", async () => {
+   const { userId, eventId } = await createMemberAndEvent();
+
+   await answer(eventId, { status: "notGoing", reason: "  Er på ferie " });
+   expect(await getEventParticipant(eventId, userId)).toMatchObject({
+      isParticipating: false,
+      notAttendingReason: "Er på ferie",
+   });
+
+   await answer(eventId, { status: "going", reason: "Er på ferie" });
+   expect(await getEventParticipant(eventId, userId)).toMatchObject({
+      isParticipating: true,
+      notAttendingReason: null,
+   });
+});
+
+it("keeps the answer and reason when notifications are switched off and on", async () => {
+   const { userId, eventId } = await createMemberAndEvent();
+   await answer(eventId, { status: "notGoing", reason: "Er på ferie" });
+
+   await setSubscribed(eventId, false);
+   expect(await getEventParticipant(eventId, userId)).toMatchObject({
+      isParticipating: false,
+      notAttendingReason: "Er på ferie",
+      unsubscribed: true,
+   });
+
+   await setSubscribed(eventId, true);
+   expect(await getEventParticipant(eventId, userId)).toMatchObject({
+      isParticipating: false,
+      notAttendingReason: "Er på ferie",
+      unsubscribed: false,
+   });
+});
+
+it("keeps notifications off when an answer is saved", async () => {
+   const { userId, eventId } = await createMemberAndEvent();
+   await setSubscribed(eventId, false);
+
+   await answer(eventId, { status: "going" });
+   expect(await getEventParticipant(eventId, userId)).toMatchObject({ isParticipating: true, unsubscribed: true });
+});

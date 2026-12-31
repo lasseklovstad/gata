@@ -9,7 +9,7 @@ export const Accordion = ({ className, ...props }: ComponentProps<"details">) =>
 
 export const AccordionHeading = ({ className, children, ...props }: ComponentProps<"summary">) => (
    <summary
-      className={cn("p-2 hover:cursor-pointer hover:bg-slate-100 flex items-center justify-between gap-2", className)}
+      className={cn("p-2 hover:cursor-pointer hover:bg-muted flex items-center justify-between gap-2", className)}
       {...props}
    >
       {children}

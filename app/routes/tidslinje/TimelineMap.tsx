@@ -188,9 +188,9 @@ export const TimeLineMap = ({ timelineEvents, users }: Props) => {
                      max={uniqueDates.length - 1}
                      value={currentTimeIndex}
                      onChange={(e) => setCurrentTimeIndex(Number(e.target.value))}
-                     className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
+                     className="flex-1 h-2 [--track:var(--color-gray-200)] dark:[--track:var(--color-gray-700)] rounded-lg appearance-none cursor-pointer accent-primary"
                      style={{
-                        background: `linear-gradient(to right, hsl(var(--primary)) 0%, hsl(var(--primary)) ${(currentTimeIndex / (uniqueDates.length - 1)) * 100}%, rgb(229 231 235) ${(currentTimeIndex / (uniqueDates.length - 1)) * 100}%, rgb(229 231 235) 100%)`,
+                        background: `linear-gradient(to right, hsl(var(--primary)) 0%, hsl(var(--primary)) ${(currentTimeIndex / (uniqueDates.length - 1)) * 100}%, var(--track) ${(currentTimeIndex / (uniqueDates.length - 1)) * 100}%, var(--track) 100%)`,
                      }}
                   />
                   <Typography variant="smallText" className="text-muted-foreground shrink-0">
@@ -254,9 +254,13 @@ export const TimeLineMap = ({ timelineEvents, users }: Props) => {
                         <div className="flex justify-between items-start mb-2">
                            <Typography variant="h4">{eventTypeLabels[event.eventType]}</Typography>
                            {event.isVerified ? (
-                              <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Verifisert</span>
+                              <span className="text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100 px-2 py-1 rounded">
+                                 Verifisert
+                              </span>
                            ) : (
-                              <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded">Ikke Verifisert</span>
+                              <span className="text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100 px-2 py-1 rounded">
+                                 Ikke Verifisert
+                              </span>
                            )}
                         </div>
                         <div className="space-y-2">

@@ -10,6 +10,8 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { dayPickerLabels } from "~/utils/date.utils";
 
+import { createOptionKey } from "./createOptionKey";
+
 type Props = {
    type: "text" | "date";
    selectedDates: Date[];
@@ -92,7 +94,7 @@ export const PollFormOptions = ({
                <Button
                   variant="outline"
                   type="button"
-                  onClick={() => setTextOptions([...textOptions, crypto.randomUUID()])}
+                  onClick={() => setTextOptions([...textOptions, createOptionKey()])}
                >
                   <Plus className="mr-2" />
                   Legg til alternativ

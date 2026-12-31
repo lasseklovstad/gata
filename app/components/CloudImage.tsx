@@ -16,7 +16,7 @@ export const CloudImage = ({ cloudImage }: Props) => {
                <source src={cloudImage.cloudUrl + "#t=0.001"} type="video/mp4"></source>
                <track default kind="captions" />
             </video>
-            <Video className="absolute inset-2 bg-gray-50 shadow-sm size-6 rounded" />
+            <Video className="absolute inset-2 bg-gray-50 dark:bg-gray-800 shadow-sm size-6 rounded" />
          </div>
       );
    }

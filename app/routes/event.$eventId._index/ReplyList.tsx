@@ -6,7 +6,6 @@ import { AvatarUserButton } from "~/components/AvatarUser";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { cn } from "~/utils";
-import { getDateWithTimeZone } from "~/utils/date.utils";
 
 import type { Route } from "./+types/route";
 import { LikeButton } from "./LikeButton";
@@ -49,7 +48,7 @@ export const ReplyList = ({ message, focusMessageId, loggedInUser }: Props) => {
                   <div className="flex gap-2">
                      <AvatarUserButton className="size-8" user={reply.user} />
                      <div>
-                        <div className="p-2 bg-gray-200 rounded-xl">
+                        <div className="p-2 bg-gray-200 dark:bg-muted rounded-xl">
                            <Typography variant="mutedText">{reply.user.name}</Typography>
                            <Message message={reply.message} username={loggedInUser.name} />
                            <Likes likes={reply.likes} size="small" />
@@ -76,10 +75,10 @@ export const ReplyList = ({ message, focusMessageId, loggedInUser }: Props) => {
    );
 };
 
-function getTimeDifference(dateString: string) {
+function getTimeDifference(date: Date) {
    const now = new Date();
 
-   const duration = intervalToDuration({ start: getDateWithTimeZone(dateString), end: now });
+   const duration = intervalToDuration({ start: date, end: now });
 
    if (duration.days && duration.days > 0) {
       return `${duration.days} dager siden`;
