@@ -1,11 +1,12 @@
 import { Calendar, Heart } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { href, Link, useFetcher } from "react-router";
 
 import { getCanPublishRecap, getRecapYears, publishRecapAndNotify } from "~/.server/data-layer/yearlyRecap";
 import { getRecap } from "~/.server/db/yearlyRecap";
 import { AvatarUser } from "~/components/AvatarUser";
+import { CloudImageFullscreen } from "~/components/CloudImageFullscreen";
 import { useConfirmDialog } from "~/components/ConfirmDialog";
 import { PageLayout } from "~/components/PageLayout";
 import { TabNavLink } from "~/components/TabNavLink";
@@ -88,32 +89,7 @@ export default function YearlyRecap({ loaderData: { year, years, recap, canPubli
 
          {photos.length > 0 ? (
             <Section title="Mest likte bilder">
-               {(titleId) => (
-                  <ul aria-labelledby={titleId} className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                     {photos.map((photo) => (
-                        <li key={photo.cloudId}>
-                           <Link
-                              to={href("/event/:eventId/images", { eventId: photo.eventId.toString() })}
-                              className="block h-full rounded-xl border overflow-hidden shadow-xs hover:bg-accent"
-                           >
-                              <img
-                                 src={transformCloudflare(photo.cloudUrl, 800)}
-                                 alt=""
-                                 loading="lazy"
-                                 className="aspect-square w-full object-cover"
-                              />
-                              <div className="p-3">
-                                 <Typography className="wrap-break-word">{photo.eventTitle}</Typography>
-                                 <Typography variant="mutedText" className="flex items-center gap-1">
-                                    <Heart className="size-4" />
-                                    {formatCount(photo.numberOfLikes, "reaksjon", "reaksjoner")}
-                                 </Typography>
-                              </div>
-                           </Link>
-                        </li>
-                     ))}
-                  </ul>
-               )}
+               {(titleId) => <MostLikedPhotos titleId={titleId} photos={photos} />}
             </Section>
          ) : null}
 
@@ -176,6 +152,62 @@ export default function YearlyRecap({ loaderData: { year, years, recap, canPubli
       </PageLayout>
    );
 }
+
+type MostLikedPhotosProps = {
+   titleId: string;
+   photos: Route.ComponentProps["loaderData"]["recap"]["photos"];
+};
+
+const MostLikedPhotos = ({ titleId, photos }: MostLikedPhotosProps) => {
+   // Not the index, since the order can change when the page is revalidated
+   const [selectedCloudId, setSelectedCloudId] = useState<string>();
+   const selectedIndex = photos.findIndex((photo) => photo.cloudId === selectedCloudId);
+   const selectedPhoto = selectedIndex !== -1 ? photos[selectedIndex] : undefined;
+   const move = (step: number) =>
+      setSelectedCloudId(photos[(selectedIndex + step + photos.length) % photos.length].cloudId);
+
+   return (
+      <>
+         <ul aria-labelledby={titleId} className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            {photos.map((photo) => (
+               <li key={photo.cloudId}>
+                  <button
+                     type="button"
+                     onClick={() => setSelectedCloudId(photo.cloudId)}
+                     className="flex flex-col size-full text-left rounded-xl border overflow-hidden shadow-xs hover:bg-accent"
+                  >
+                     <img
+                        src={transformCloudflare(photo.cloudUrl, 800)}
+                        alt=""
+                        loading="lazy"
+                        className="aspect-square w-full object-cover"
+                     />
+                     <span className="block p-3">
+                        <Typography as="span" className="block wrap-break-word">
+                           {photo.eventTitle}
+                        </Typography>
+                        <Typography as="span" variant="mutedText" className="flex items-center gap-1">
+                           <Heart className="size-4" />
+                           {formatCount(photo.numberOfLikes, "reaksjon", "reaksjoner")}
+                        </Typography>
+                     </span>
+                     <span className="sr-only">Se bilde i fullskjerm</span>
+                  </button>
+               </li>
+            ))}
+         </ul>
+         {selectedPhoto ? (
+            <CloudImageFullscreen
+               cloudImage={selectedPhoto}
+               onNext={() => move(1)}
+               onPrevious={() => move(-1)}
+               onClose={() => setSelectedCloudId(undefined)}
+               showNextAndPreviousButtons={photos.length > 1}
+            />
+         ) : null}
+      </>
+   );
+};
 
 const PublishRecap = ({ year }: { year: number }) => {
    const fetcher = useFetcher<typeof action>();

@@ -7,7 +7,7 @@ import { LikeButton } from "~/routes/event.$eventId._index/LikeButton";
 import { Likes } from "~/routes/event.$eventId._index/Likes";
 import { cn } from "~/utils";
 import { useDialog } from "~/utils/dialogUtils";
-import { getIsVideo, getMediaSizeProps } from "~/utils/file.utils";
+import { getIsVideo, getMediaSizeProps, transformCloudflare } from "~/utils/file.utils";
 
 import { Typography } from "./ui/typography";
 
@@ -19,8 +19,8 @@ type Props = {
    onPrevious: () => void;
    onClose: () => void;
    showNextAndPreviousButtons: boolean;
-   eventId: number;
-   loggedInUserId: string;
+   /** Leave out to only show the reactions */
+   editReactions?: { eventId: number; loggedInUserId: string };
 };
 
 export const CloudImageFullscreen = ({
@@ -30,13 +30,14 @@ export const CloudImageFullscreen = ({
    onPrevious,
    onClose,
    showNextAndPreviousButtons,
-   eventId,
-   loggedInUserId,
+   editReactions,
 }: Props) => {
    const dialog = useDialog({ defaultOpen: true });
    const [loadedCloudId, setLoadedCloudId] = useState<string | null>(null);
+   const [failedCloudId, setFailedCloudId] = useState<string | null>(null);
    const size = getMediaSizeProps({ width, height });
    const isLoaded = getIsVideo(cloudImage) || loadedCloudId === cloudImage.cloudId;
+   const isFailed = failedCloudId === cloudImage.cloudId;
 
    return (
       <>
@@ -90,7 +91,10 @@ export const CloudImageFullscreen = ({
             <Typography
                variant="h2"
                as="div"
-               className={cn("z-50 fixed text-primary flex gap-2 items-center bottom-[45%]", isLoaded && "hidden")}
+               className={cn(
+                  "z-50 fixed text-primary flex gap-2 items-center bottom-[45%]",
+                  (isLoaded || isFailed) && "hidden"
+               )}
             >
                <Loader2 className="animate-spin size-12" />
             </Typography>
@@ -106,30 +110,37 @@ export const CloudImageFullscreen = ({
                   <source src={cloudUrl + "#t=0.001"} type="video/mp4"></source>
                   <track default kind="captions" />
                </video>
+            ) : isFailed ? (
+               <Typography role="alert" className="text-white">
+                  Kunne ikke vise bildet
+               </Typography>
             ) : (
                <img
                   loading="eager"
                   className={cn("max-h-screen max-w-full object-contain", isLoaded ? "opacity-100" : "opacity-30")}
                   fetchPriority="high"
-                  src={cloudUrl}
+                  src={transformCloudflare(cloudUrl, 2000)}
                   alt=""
                   {...size}
                   onLoad={() => setLoadedCloudId(cloudImage.cloudId)}
+                  onError={() => setFailedCloudId(cloudImage.cloudId)}
                />
             )}
             <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/40 px-4 py-2 text-white flex flex-col items-center gap-2">
                <Likes likes={cloudImage.likes} size="normal" />
-               <LikeButton
-                  targetId={cloudImage.cloudId}
-                  targetIdKey="cloudId"
-                  intent="likeImage"
-                  actionPath={`/event/${eventId}`}
-                  loggedInUserId={loggedInUserId}
-                  likes={cloudImage.likes}
-                  size="normal"
-                  inline
-                  className="[&_button]:bg-white/90 [&_button]:text-black"
-               />
+               {editReactions ? (
+                  <LikeButton
+                     targetId={cloudImage.cloudId}
+                     targetIdKey="cloudId"
+                     intent="likeImage"
+                     actionPath={`/event/${editReactions.eventId}`}
+                     loggedInUserId={editReactions.loggedInUserId}
+                     likes={cloudImage.likes}
+                     size="normal"
+                     inline
+                     className="[&_button]:bg-white/90 [&_button]:text-black"
+                  />
+               ) : null}
             </div>
          </dialog>
       </>

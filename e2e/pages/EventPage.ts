@@ -8,6 +8,7 @@ import type { GataEventForm } from "./EventFormPage";
 export const EventPage = (page: Page) => {
    const mainHeading = page.getByRole("heading", { level: 1 });
    const regionDescription = page.getByRole("region", { name: "Beskrivelse" });
+   const hintCoverPhoto = page.getByText("Bildet med flest ❤️ under Media blir forsidebilde");
    const menuEvent = page.getByRole("button", { name: "Åpne meny for arrangement" });
    const linkPolls = page.getByRole("link", { name: "Avstemninger" });
    const buttonSelectOrganizers = page.getByRole("button", { name: "Velg arrangører" });
@@ -75,6 +76,7 @@ export const EventPage = (page: Page) => {
    return {
       mainHeading,
       regionDescription,
+      hintCoverPhoto,
       deleteEvent,
       openMenu,
       verifyDescription,

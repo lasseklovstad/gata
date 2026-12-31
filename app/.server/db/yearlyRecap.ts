@@ -14,6 +14,8 @@ import {
    yearlyRecap,
 } from "db/schema";
 
+import { addLikes } from "./gataEvent";
+
 const NUMBER_OF_PHOTOS = 6;
 const NUMBER_OF_MEMBERS = 5;
 
@@ -90,10 +92,13 @@ const getNumberOfPhotos = async (year: number, today: string) => {
 
 const getMostLikedPhotos = async (year: number, today: string) => {
    const numberOfLikes = count(imageLikes.userId);
-   return await db
+   const photos = await db
       .select({
          cloudId: cloudinaryImage.cloudId,
          cloudUrl: cloudinaryImage.cloudUrl,
+         width: cloudinaryImage.width,
+         height: cloudinaryImage.height,
+         type: cloudinaryImage.type,
          eventId: gataEvent.id,
          eventTitle: gataEvent.title,
          numberOfLikes,
@@ -109,6 +114,7 @@ const getMostLikedPhotos = async (year: number, today: string) => {
       .groupBy(cloudinaryImage.cloudId)
       .orderBy(desc(numberOfLikes), sql`min(${eventCloudinaryImages}.rowid)`)
       .limit(NUMBER_OF_PHOTOS);
+   return await addLikes(photos);
 };
 
 /** Only counts what we know both who did and when, which leaves out votes, likes and uploaded photos */

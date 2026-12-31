@@ -33,7 +33,8 @@ export const LikeButton = ({
    inline = false,
 }: Props) => {
    const fetcher = useFetcher<typeof action>();
-   const selectedLikeType = likes.find((like) => like.userId === loggedInUserId)?.type;
+   // Not undefined, since the toggle group then remembers the last clicked type itself
+   const selectedLikeType = likes.find((like) => like.userId === loggedInUserId)?.type ?? "";
 
    const submitLike = (type: string) => {
       if (!type) {

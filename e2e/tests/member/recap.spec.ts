@@ -43,3 +43,44 @@ test("Should look back on earlier years", async ({ memberPage, nonMemberPage }) 
    await eventPage.deleteEvent();
    await expect(HomePage(memberPage).memberWelcomeTitle).toBeVisible();
 });
+
+test("Should open the most liked photos in fullscreen", async ({ memberPage }) => {
+   const recapPage = RecapPage(memberPage);
+   const year = Number(getDateInNorway(new Date()).slice(0, 4)) - 2;
+   const title = "Fototur for lenge siden";
+   await memberPage.request.post("/home/new-event", {
+      form: { title, startDate: `${year}-07-01`, visibility: "everyone" },
+   });
+   await memberPage.goto(`/recap/${year}`);
+   const eventPath = await recapPage.listEvents.getByRole("link", { name: title }).getAttribute("href");
+
+   // Files in the app itself, since uploading needs a real Azure account
+   const cloudIds: string[] = [];
+   for (const url of ["/favicon-96x96.png", "/apple-touch-icon.png"]) {
+      const id = `${Date.now()}${url}`;
+      cloudIds.push(id);
+      await memberPage.request.post(`${eventPath}/images`, {
+         form: { intent: "upload-media", "files[0].id": id, "files[0].type": "image/png", "files[0].url": url },
+      });
+      await memberPage.request.post(eventPath!, { form: { intent: "likeImage", cloudId: id, type: "heart" } });
+   }
+
+   await memberPage.reload();
+   const image = recapPage.fullscreen.locator("img");
+   await recapPage.listPhotos.getByRole("button", { name: title }).first().click();
+   await expect(image).toHaveAttribute("src", "/favicon-96x96.png");
+   await recapPage.fullscreen.getByRole("button", { name: "Neste bilde" }).click();
+   await expect(image).toHaveAttribute("src", "/apple-touch-icon.png");
+   await expect(recapPage.fullscreen.getByRole("list", { name: "Reaksjoner" })).toContainText("1");
+   await recapPage.fullscreen.getByRole("button", { name: "Lukk" }).click();
+   await expect(recapPage.fullscreen).toBeHidden();
+   await expect(recapPage.getMainHeading(year)).toBeVisible();
+
+   // An event with photos can't be deleted
+   for (const image of cloudIds) {
+      await memberPage.request.delete(`${eventPath}/images`, { form: { intent: "deleteImages", image } });
+   }
+   await recapPage.listEvents.getByRole("link", { name: title }).click();
+   await EventPage(memberPage).deleteEvent();
+   await expect(HomePage(memberPage).memberWelcomeTitle).toBeVisible();
+});
