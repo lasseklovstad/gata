@@ -21,8 +21,22 @@ import { getIsVideo } from "~/utils/file.utils";
 
 import type { User } from "./user";
 
+type AnnouncedFields = Pick<typeof gataEvent.$inferInsert, "startDate" | "visibility">;
+
+const isPublished = ({ visibility }: Pick<AnnouncedFields, "visibility">) => visibility !== "event-organizers";
+
+const isDateAnnounced = (event: AnnouncedFields) => Boolean(event.startDate) && isPublished(event);
+
 export const insertEvent = async (event: Omit<typeof gataEvent.$inferInsert, "createdBy"> & { createdBy: string }) => {
-   const [{ eventId }] = await db.insert(gataEvent).values(event).returning({ eventId: gataEvent.id });
+   const now = new Date();
+   const [{ eventId }] = await db
+      .insert(gataEvent)
+      .values({
+         dateAnnouncedAt: isDateAnnounced(event) ? now : null,
+         publishedAt: isPublished(event) ? now : null,
+         ...event,
+      })
+      .returning({ eventId: gataEvent.id });
    await db.insert(eventOrganizer).values({ userId: event.createdBy, eventId });
    return eventId;
 };
@@ -46,7 +60,17 @@ export const deleteEvent = async (eventId: number) => {
 };
 
 export const updateEvent = async (eventId: number, values: Partial<typeof gataEvent.$inferInsert>) => {
-   await db.update(gataEvent).set(values).where(eq(gataEvent.id, eventId));
+   const event = await getEvent(eventId);
+   const updated = { ...event, ...values };
+   const now = new Date();
+   const announcedAt = isDateAnnounced(event) ? event.dateAnnouncedAt : now;
+   const dateAnnouncedAt = isDateAnnounced(updated) ? announcedAt : null;
+   const publishedBefore = isPublished(event) ? event.publishedAt : now;
+   const publishedAt = isPublished(updated) ? publishedBefore : null;
+   await db
+      .update(gataEvent)
+      .set({ ...values, dateAnnouncedAt, publishedAt })
+      .where(eq(gataEvent.id, eventId));
 };
 
 export const getEventPollsSimple = async (eventId: number) => {
@@ -120,6 +144,12 @@ export const insertPollVote = async ({ userId, pollId, options }: InsertPollVote
 };
 
 export const updatePoll = async (pollId: number, values: Partial<typeof poll.$inferInsert>) => {
+   if (values.isActive) {
+      await db
+         .update(poll)
+         .set({ reopenedAt: new Date() })
+         .where(and(eq(poll.id, pollId), eq(poll.isActive, false)));
+   }
    await db.update(poll).set(values).where(eq(poll.id, pollId));
 };
 

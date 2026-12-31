@@ -21,8 +21,11 @@ import { RoleName } from "~/utils/roleUtils";
 import { getRecentDocuments, getRecentNews } from "./report";
 import { getRecentRecaps } from "./yearlyRecap";
 
-/** Leaves out deleted events, and events only visible to their organizers and admins */
-const isVisibleTo = (userId: string) =>
+/**
+ * Leaves out deleted events, and events only visible to their organizers and admins
+ * @param userId an id, or the column with the id when the query is about several users
+ */
+export const isVisibleTo = (userId: string | typeof user.id) =>
    and(
       eq(gataEvent.isDeleted, false),
       or(

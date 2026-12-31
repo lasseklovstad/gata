@@ -9,6 +9,8 @@ const schema = z.object({
    RESEND_API_KEY: z.string(),
    // Where links in emails about events lead. Falls back to the address of the request.
    APP_ORIGIN: z.string().url().optional(),
+   // Only "true" in production, so a copy of the production database doesn't send reminders to the members
+   SEND_REMINDERS: z.string().optional(),
    PWA_PUBLIC_KEY: z.string(),
    PWA_PRIVATE_KEY: z.string(),
    IMAGE_DIR: z.string(),
