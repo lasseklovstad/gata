@@ -195,6 +195,14 @@ export const gataEvent = sqliteTable("gata_event", {
    isDeleted: integer("is_deleted", { mode: "boolean" }).default(false).notNull(),
 });
 
+/** The recap is worked out from the events of the year. This only has the years members have been notified about. */
+export const yearlyRecap = sqliteTable("yearly_recap", {
+   year: integer("year").primaryKey(),
+   publishedAt: timestamp("published_at")
+      .$defaultFn(() => new Date())
+      .notNull(),
+});
+
 export const eventOrganizer = sqliteTable(
    "event_organizer",
    {

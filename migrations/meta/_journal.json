@@ -169,6 +169,13 @@
       "when": 1798708387103,
       "tag": "0023_utc_timestamps",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798742071540,
+      "tag": "0024_yearly_recap",
+      "breakpoints": true
     }
   ]
 }

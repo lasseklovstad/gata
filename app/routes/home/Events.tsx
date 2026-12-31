@@ -1,4 +1,4 @@
-import { Calendar, History, Plus } from "lucide-react";
+import { Calendar, History, PartyPopper, Plus } from "lucide-react";
 import { useId } from "react";
 import { href, Link } from "react-router";
 
@@ -34,10 +34,16 @@ export const Events = ({ today, nextEvent, upcomingEvents, eventsWithoutDate, lo
          )}
          <EventList title="Kommende" events={upcomingEvents} />
          <EventList title="Uten dato" events={eventsWithoutDate} />
-         <Button as={Link} to={href("/events/past")} variant="outline">
-            <History className="mr-2" />
-            Tidligere arrangementer
-         </Button>
+         <div className="flex flex-wrap gap-2">
+            <Button as={Link} to={href("/events/past")} variant="outline">
+               <History className="mr-2" />
+               Tidligere arrangementer
+            </Button>
+            <Button as={Link} to={href("/recap")} variant="outline">
+               <PartyPopper className="mr-2" />
+               Årsoppsummering
+            </Button>
+         </div>
       </section>
    );
 };
