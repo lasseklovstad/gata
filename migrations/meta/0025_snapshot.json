@@ -560,8 +560,8 @@
           "autoincrement": false,
           "default": false
         },
-        "created_at": {
-          "name": "created_at",
+        "date_announced_at": {
+          "name": "date_announced_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

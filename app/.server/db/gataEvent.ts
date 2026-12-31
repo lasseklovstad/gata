@@ -20,8 +20,16 @@ import {
 
 import type { User } from "./user";
 
+type AnnouncedFields = Pick<typeof gataEvent.$inferInsert, "startDate" | "visibility">;
+
+const isDateAnnounced = ({ startDate, visibility }: AnnouncedFields) =>
+   Boolean(startDate) && visibility !== "event-organizers";
+
 export const insertEvent = async (event: Omit<typeof gataEvent.$inferInsert, "createdBy"> & { createdBy: string }) => {
-   const [{ eventId }] = await db.insert(gataEvent).values(event).returning({ eventId: gataEvent.id });
+   const [{ eventId }] = await db
+      .insert(gataEvent)
+      .values({ dateAnnouncedAt: isDateAnnounced(event) ? new Date() : null, ...event })
+      .returning({ eventId: gataEvent.id });
    await db.insert(eventOrganizer).values({ userId: event.createdBy, eventId });
    return eventId;
 };
@@ -45,7 +53,13 @@ export const deleteEvent = async (eventId: number) => {
 };
 
 export const updateEvent = async (eventId: number, values: Partial<typeof gataEvent.$inferInsert>) => {
-   await db.update(gataEvent).set(values).where(eq(gataEvent.id, eventId));
+   const event = await getEvent(eventId);
+   const announcedAt = isDateAnnounced(event) ? event.dateAnnouncedAt : new Date();
+   const dateAnnouncedAt = isDateAnnounced({ ...event, ...values }) ? announcedAt : null;
+   await db
+      .update(gataEvent)
+      .set({ ...values, dateAnnouncedAt })
+      .where(eq(gataEvent.id, eventId));
 };
 
 export const getEventPollsSimple = async (eventId: number) => {

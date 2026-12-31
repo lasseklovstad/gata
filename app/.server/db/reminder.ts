@@ -17,7 +17,7 @@ import {
 
 import { isVisibleTo } from "./eventOverview";
 
-const ANSWER_DAYS_AFTER_EVENT_CREATED = [7, 14];
+const ANSWER_DAYS_AFTER_DATE_ANNOUNCED = [7, 14];
 const ANSWER_DAYS_BEFORE_EVENT = [14, 2];
 /** For the same event. Only matters if the date is changed. */
 const MAX_ANSWER_REMINDERS = 4;
@@ -50,7 +50,6 @@ const eventColumns = {
    userId: user.id,
    eventId: gataEvent.id,
    eventTitle: gataEvent.title,
-   startDate: gataEvent.startDate,
 };
 
 const findAnswerReminders = (today: string) => {
@@ -60,7 +59,7 @@ const findAnswerReminders = (today: string) => {
       .where(and(eq(reminder.type, "answer"), eq(reminder.eventId, gataEvent.id), eq(reminder.userId, user.id)));
 
    return db
-      .select(eventColumns)
+      .select({ ...eventColumns, startDate: sql<string>`${gataEvent.startDate}` })
       .from(gataEvent)
       .innerJoin(user, sql`true`)
       .leftJoin(eventParticipants, isParticipantInEvent)
@@ -70,10 +69,10 @@ const findAnswerReminders = (today: string) => {
             or(
                and(
                   inArray(
-                     sql`date_in_norway(${gataEvent.createdAt})`,
-                     ANSWER_DAYS_AFTER_EVENT_CREATED.map((days) => daysBefore(today, days))
+                     sql`date_in_norway(${gataEvent.dateAnnouncedAt})`,
+                     ANSWER_DAYS_AFTER_DATE_ANNOUNCED.map((days) => daysBefore(today, days))
                   ),
-                  or(isNull(gataEvent.startDate), gte(gataEvent.startDate, today))
+                  gte(gataEvent.startDate, today)
                ),
                inArray(
                   gataEvent.startDate,

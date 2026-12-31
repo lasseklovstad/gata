@@ -108,6 +108,16 @@ const createPoll = async (eventId: number, createdAt: Date | null) => {
 /** 12:00 in Norway in the summer */
 const noon = (date: string) => new Date(`${date}T10:00:00Z`);
 
+/** Runs something as if it happened at noon on the date */
+const onDate = async <T>(date: string, action: () => Promise<T>) => {
+   vi.useFakeTimers({ toFake: ["Date"], now: noon(date) });
+   try {
+      return await action();
+   } finally {
+      vi.useRealTimers();
+   }
+};
+
 /** @returns who got a reminder on each of the days, leaving out days without any */
 const sendOnDays = async (from: string, days: number) => {
    const result: Record<string, string[]> = {};
@@ -240,11 +250,11 @@ describe("events", () => {
       expect(pushes).toEqual([{ to: "kari", body: "⏰ I morgen kl. 18:00: Hyttetur", url: `/event/${eventId}` }]);
    });
 
-   it("reminds members who haven't answered 7 and 14 days after it was created, and 14 and 2 days before", async () => {
+   it("reminds members who haven't answered 7 and 14 days after the date was announced, and 14 and 2 days before", async () => {
       const kari = await createUser("kari");
       const ola = await createUser("ola");
       await createUser("per");
-      const eventId = await createEvent(kari, { createdAt: noon("2026-06-01"), startDate: "2026-07-20" });
+      const eventId = await createEvent(kari, { dateAnnouncedAt: noon("2026-06-01"), startDate: "2026-07-20" });
       await updateIsUserParticipating(eventId, kari, true, null);
       await updateIsUserParticipating(eventId, ola, false, null);
 
@@ -257,34 +267,69 @@ describe("events", () => {
       });
    });
 
-   it("only asks for an answer 14 and 2 days before when it's unknown when the event was created", async () => {
-      await createEvent(await createUser("kari"), { createdAt: null, startDate: "2026-07-20" });
+   it.each([
+      ["published", { visibility: "event-organizers", startDate: "2026-07-20" }, { visibility: "everyone" }],
+      ["given a date", { visibility: "everyone", startDate: null }, { startDate: "2026-07-20" }],
+      [
+         "given a date and published",
+         { visibility: "event-organizers", startDate: null },
+         { visibility: "everyone", startDate: "2026-07-20" },
+      ],
+   ] as const)("counts the 7 and 14 days from when the event is %s", async (_, before, after) => {
+      const kari = await createUser("kari");
+      await createUser("ola");
+      const eventId = await onDate("2026-06-01", () => createEvent(kari, before));
+      await updateIsUserParticipating(eventId, kari, false, null);
+      expect(await sendOnDays("2026-06-01", 19)).toEqual({});
+
+      await onDate("2026-06-20", () => updateEvent(eventId, after));
+      // Other changes don't start the count again
+      await onDate("2026-06-22", () => updateEvent(eventId, { title: "Fjelltur", startDate: "2026-07-21" }));
+      expect(await sendOnDays("2026-06-20", 35)).toEqual({
+         "2026-06-27": ["ola"],
+         "2026-07-04": ["ola"],
+         "2026-07-07": ["ola"],
+         "2026-07-19": ["ola"],
+      });
+   });
+
+   it("doesn't ask for an answer while the event has no date", async () => {
+      const kari = await createUser("kari");
+      const eventId = await onDate("2026-06-01", () => createEvent(kari, { startDate: "2026-07-20" }));
+      await onDate("2026-06-02", () => updateEvent(eventId, { startDate: null }));
+      expect(await sendOnDays("2026-06-02", 60)).toEqual({});
+   });
+
+   it("only asks for an answer 14 and 2 days before when it's unknown when the date was announced", async () => {
+      await createEvent(await createUser("kari"), { dateAnnouncedAt: null, startDate: "2026-07-20" });
       expect(await sendOnDays("2026-06-01", 55)).toEqual({ "2026-07-06": ["kari"], "2026-07-18": ["kari"] });
    });
 
    it("doesn't ask for an answer when the event is over", async () => {
-      await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate: "2026-06-12" });
+      await createEvent(await createUser("kari"), { dateAnnouncedAt: noon("2026-06-01"), startDate: "2026-06-12" });
       expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-08": ["kari"], "2026-06-10": ["kari"] });
    });
 
-   it("asks for an answer when the event is created a few days before", async () => {
-      await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate: "2026-06-05" });
+   it("asks for an answer when the date is announced a few days before", async () => {
+      await createEvent(await createUser("kari"), { dateAnnouncedAt: noon("2026-06-01"), startDate: "2026-06-05" });
       expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-03": ["kari"] });
    });
 
-   it.each([
-      ["with a date", "2026-06-29", "⏰ Om 14 dager: Hyttetur. Si i fra om du kommer 🎉"],
-      ["without a date", undefined, "⏰ Du har ikke svart på arrangement Hyttetur. Si i fra om du kommer 🎉"],
-   ])("asks for an answer once a day to an event %s", async (_, startDate, body) => {
-      const eventId = await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate });
+   it("asks for an answer once when it's both 14 days after the date was announced and 14 days before", async () => {
+      const eventId = await createEvent(await createUser("kari"), {
+         dateAnnouncedAt: noon("2026-06-01"),
+         startDate: "2026-06-29",
+      });
 
       await sendDailyReminders(noon("2026-06-15"));
-      expect(pushes).toEqual([{ to: "kari", body, url: `/event/${eventId}` }]);
+      expect(pushes).toEqual([
+         { to: "kari", body: "⏰ Om 14 dager: Hyttetur. Si i fra om du kommer 🎉", url: `/event/${eventId}` },
+      ]);
    });
 
    it("asks for an answer at most four times when the event is moved", async () => {
       const eventId = await createEvent(await createUser("kari"), {
-         createdAt: noon("2026-06-01"),
+         dateAnnouncedAt: noon("2026-06-01"),
          startDate: "2026-07-20",
       });
       expect(Object.keys(await sendOnDays("2026-06-01", 48))).toHaveLength(4);

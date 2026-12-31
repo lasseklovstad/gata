@@ -15,4 +15,4 @@ CREATE TABLE `reminder_run` (
 	`date` text PRIMARY KEY NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE `gata_event` ADD `created_at` text;
+ALTER TABLE `gata_event` ADD `date_announced_at` text;
