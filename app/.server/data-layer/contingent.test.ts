@@ -21,6 +21,7 @@ const RESEND_URL = "https://api.resend.com/emails/batch";
 const PUSH_URL = "https://push.example.com/:name";
 
 let pushed: string[] = [];
+let timesToLive: number[] = [];
 let emails: Email[] = [];
 let acceptedKeys = new Set<string | null>();
 
@@ -32,7 +33,8 @@ const acceptEmails = async (request: Request) => {
 };
 
 const server = setupServer(
-   http.post<{ name: string }>(PUSH_URL, ({ params }) => {
+   http.post<{ name: string }>(PUSH_URL, ({ params, request }) => {
+      timesToLive.push(Number(request.headers.get("TTL")));
       pushed.push(params.name);
       return new HttpResponse(null, { status: 201 });
    }),
@@ -53,6 +55,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
    server.resetHandlers();
+   timesToLive = [];
    pushed = [];
    emails = [];
    acceptedKeys = new Set();
@@ -148,6 +151,12 @@ it("tells the member what to pay, and where", async () => {
    expect(getHtml("ola")).toContain(`https://gata.example.com/member/${ola}`);
 });
 
+it("doesn't show the push notification after the day is over", async () => {
+   await addUser("kari", RoleName.Member);
+   await sendContingentReminders(firstReminder);
+   expect(timesToLive).toEqual([14 * 60 * 60]);
+});
+
 describe("when something fails", () => {
    it("sends the emails later the same day, without repeating the push notifications", async () => {
       await addUser("kari", RoleName.Member);
@@ -175,6 +184,24 @@ describe("when something fails", () => {
       await expect(sendContingentReminders(firstReminder)).rejects.toThrow();
       await sendContingentReminders(new Date("2026-11-24T09:10:00Z"));
       expect(emails).toHaveLength(1);
+   });
+
+   it("sends the push notifications later the same day if no one was reached, without repeating the emails", async () => {
+      await addUser("kari", RoleName.Member);
+      server.use(http.post(PUSH_URL, () => new HttpResponse(null, { status: 503 }), { once: true }));
+      await expect(sendContingentReminders(firstReminder, [])).rejects.toThrow();
+      await sendContingentReminders(new Date("2026-11-24T09:10:00Z"), []);
+      expect(pushed).toEqual(["kari"]);
+      expect(emails).toHaveLength(1);
+   });
+
+   it("doesn't repeat the push notifications to those who were reached", async () => {
+      await addUser("kari", RoleName.Member);
+      await addUser("ola", RoleName.Member);
+      server.use(http.post("https://push.example.com/ola", () => new HttpResponse(null, { status: 503 })));
+      await expect(sendContingentReminders(firstReminder, [])).rejects.toThrow();
+      await sendContingentReminders(new Date("2026-11-24T09:10:00Z"), []);
+      expect(pushed).toEqual(["kari"]);
    });
 
    it("sends the emails even if the push service is down", async () => {

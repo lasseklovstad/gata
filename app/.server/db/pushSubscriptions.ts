@@ -26,19 +26,14 @@ export const getAllSubscriptions = async (notIncludedUser: string) => {
    return await db.select().from(pushSubscriptions).where(ne(pushSubscriptions.userId, notIncludedUser));
 };
 
-export const getMemberSubscriptions = async (notIncludedUser?: string) => {
+export const getMemberSubscriptions = async () => {
    return await db
       // A user can have the same role twice
       .selectDistinct(getTableColumns(pushSubscriptions))
       .from(pushSubscriptions)
       .innerJoin(userRoles, eq(userRoles.usersId, pushSubscriptions.userId))
       .innerJoin(role, eq(role.id, userRoles.roleId))
-      .where(
-         and(
-            eq(role.roleName, RoleName.Member),
-            notIncludedUser === undefined ? undefined : ne(pushSubscriptions.userId, notIncludedUser)
-         )
-      );
+      .where(eq(role.roleName, RoleName.Member));
 };
 
 export const getSubscriptionByUserId = async (userId: string) => {

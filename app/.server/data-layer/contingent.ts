@@ -4,7 +4,7 @@ import { addDays, formatISO, parseISO } from "date-fns";
 import { href } from "react-router";
 import type { PushSubscription } from "web-push";
 
-import { getDateInNorway, getHourInNorway } from "~/utils/date.utils";
+import { getDateInNorway, getHourInNorway, getSecondsUntilMidnightInNorway } from "~/utils/date.utils";
 
 import { claimContingentReminders, getContingentInfo, releaseContingentReminders } from "../db/contigent";
 import { getSubscriptionByUserId } from "../db/pushSubscriptions";
@@ -24,23 +24,31 @@ const RETRY_DELAYS = [10_000, 60_000, 5 * 60_000];
 
 type NotPaidUser = Awaited<ReturnType<typeof getUsersThatHasNotPaidContingent>>[number];
 
-const sendPushReminders = async (users: NotPaidUser[], year: string, today: string, retryDelays: number[]) => {
+const sendPushReminders = async (users: NotPaidUser[], year: string, now: Date, retryDelays: number[]) => {
+   const today = getDateInNorway(now);
    if (!(await claimContingentReminders(today, "push"))) return;
    const { size, bank } = getContingentInfo();
+   // Members can pay before a device that is offline gets the message
+   const timeToLiveSeconds = getSecondsUntilMidnightInNorway(now);
    const results = await Promise.all(
       users.map(async (user) => {
          const subscriptions = await getSubscriptionByUserId(user.id);
-         return await sendPushNotification(
+         const result = await sendPushNotification(
             subscriptions.map((s) => s.subscription as PushSubscription),
             {
                body: `💰 Du har ikke betalt kontingenten for ${year}. Betal ${user.amount ?? size}kr til ${bank} før årsmøtet 22. desember`,
                data: { url: href("/member/:memberId", { memberId: user.id }) },
                icon: "/logo192.png",
             },
-            { retryDelays }
+            { timeToLiveSeconds, retryDelays }
          );
+         return { ...result, hasDevice: subscriptions.length > 0 };
       })
    );
+   const withDevice = results.filter((result) => result.hasDevice);
+   if (withDevice.length > 0 && withDevice.every((result) => result.canSendAgain)) {
+      await releaseContingentReminders(today, "push");
+   }
    const errors = results.flatMap((result) => result.errors);
    if (errors.length > 0) {
       throw new AggregateError(errors, `${errors.length} contingent reminders could not be sent as push`);
@@ -73,7 +81,8 @@ const sendEmailReminders = async (users: NotPaidUser[], year: string, today: str
 
 /**
  * Reminds members who haven't paid this year's contingent, some days before the yearly meeting. Safe to call often.
- * Emails that couldn't be sent are tried again the next time it's called the same day.
+ * Emails that couldn't be sent, and push notifications that didn't reach anyone, are tried again the next time it's
+ * called the same day.
  * @throws if some of the reminders couldn't be sent, after trying to send all of them
  */
 export const sendContingentReminders = async (now: Date, retryDelays = RETRY_DELAYS) => {
@@ -91,7 +100,7 @@ export const sendContingentReminders = async (now: Date, retryDelays = RETRY_DEL
    }
    const users = await getUsersThatHasNotPaidContingent(Number(year));
    const results = await Promise.allSettled([
-      sendPushReminders(users, year, today, retryDelays),
+      sendPushReminders(users, year, now, retryDelays),
       sendEmailReminders(users, year, today),
    ]);
    const errors = results.flatMap((result) => (result.status === "rejected" ? [result.reason as unknown] : []));
