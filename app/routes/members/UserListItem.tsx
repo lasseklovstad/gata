@@ -48,7 +48,7 @@ export const UserListItem = ({ user, isLoggedInUserAdmin, isPushSubscribed }: Us
                      </div>
                   </div>
                   <Typography variant="smallText" className="text-gray-500 dark:text-muted-foreground">
-                     Sist aktiv: {new Date(user.primaryUser.lastSeen).toLocaleDateString("no")}
+                     Sist aktiv: {user.primaryUser.lastSeen.toLocaleDateString("no")}
                   </Typography>
                   {isLoggedInUserAdmin && isMember(user) && (
                      <Typography

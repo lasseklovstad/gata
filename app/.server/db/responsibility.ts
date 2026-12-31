@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { db } from "db/config.server";
 import { responsibility, responsibilityNote, responsibilityYear } from "db/schema";
@@ -67,6 +67,6 @@ export const deleteResponsibilityYear = async (responsibilityYearId: string) => 
 export const updateResponsibilityNote = async (responsibilityYearId: string, text: string, loggedInUser: User) => {
    await db
       .update(responsibilityNote)
-      .set({ text, lastModifiedDate: sql`(CURRENT_TIMESTAMP)`, lastModifiedBy: loggedInUser.name })
+      .set({ text, lastModifiedDate: new Date(), lastModifiedBy: loggedInUser.name })
       .where(eq(responsibilityNote.responsibilityYearId, responsibilityYearId));
 };

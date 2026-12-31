@@ -137,7 +137,7 @@ const getRecentPolls = async (userId: string, limit: number) => {
          id: poll.id,
          eventId: gataEvent.id,
          eventTitle: gataEvent.title,
-         dateTime: sql<string>`${poll.createdAt}`,
+         dateTime: sql<Date>`${poll.createdAt}`.mapWith(poll.createdAt),
          name: poll.name,
       })
       .from(eventPolls)
@@ -149,15 +149,15 @@ const getRecentPolls = async (userId: string, limit: number) => {
    return polls.map((recentPoll) => ({ type: "poll" as const, ...recentPoll }));
 };
 
-/** One item per event and day, so a large upload doesn't push everything else out of the feed */
+/** One item per event and day in Norway, so a large upload doesn't push everything else out of the feed */
 const getRecentPhotos = async (userId: string, limit: number) => {
-   const uploadDay = sql<string>`date(${cloudinaryImage.uploadedAt})`;
+   const uploadDay = sql<string>`date_in_norway(${cloudinaryImage.uploadedAt})`;
    const uploads = await db
       .select({
          eventId: gataEvent.id,
          eventTitle: gataEvent.title,
          day: uploadDay,
-         dateTime: sql<string>`${max(cloudinaryImage.uploadedAt)}`,
+         dateTime: sql<Date>`${max(cloudinaryImage.uploadedAt)}`.mapWith(cloudinaryImage.uploadedAt),
          numberOfPhotos: count(),
       })
       .from(eventCloudinaryImages)
@@ -209,6 +209,6 @@ export const getRecentActivity = async (userId: string, limit = 20) => {
    ]);
    return activities
       .flat()
-      .sort((a, b) => b.dateTime.localeCompare(a.dateTime))
+      .sort((a, b) => b.dateTime.valueOf() - a.dateTime.valueOf())
       .slice(0, limit);
 };

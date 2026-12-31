@@ -2,13 +2,7 @@ import { differenceInCalendarDays, formatDate, parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import type { Labels } from "react-day-picker";
 
-export const getDateWithTimeZone = (dateString: string) => {
-   return new Date(dateString + "Z");
-};
-
-export const formatDateTime = (dateString: string) => {
-   return formatDate(getDateWithTimeZone(dateString), "dd.MM.yyyy HH:mm");
-};
+export const formatDateTime = (date: Date) => formatDate(date, "dd.MM.yyyy HH:mm");
 
 const norwegianDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Oslo" });
 

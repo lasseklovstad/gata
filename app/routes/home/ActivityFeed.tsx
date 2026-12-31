@@ -8,7 +8,6 @@ import { AvatarUser } from "~/components/AvatarUser";
 import { CloudImage } from "~/components/CloudImage";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
-import { getDateWithTimeZone } from "~/utils/date.utils";
 
 import { getNewsItemId } from "./News";
 
@@ -127,7 +126,7 @@ type ActivityLinkProps = {
    title: string;
    /** Where it happened, like the title of the event */
    source: string;
-   dateTime: string;
+   dateTime: Date;
    children: ReactNode;
 };
 
@@ -155,12 +154,11 @@ const timeFormat = new Intl.DateTimeFormat("nb-NO", {
    timeZone: "Europe/Oslo",
 });
 
-const ActivityTime = ({ dateTime }: { dateTime: string }) => {
-   const date = getDateWithTimeZone(dateTime);
+const ActivityTime = ({ dateTime }: { dateTime: Date }) => {
    return (
       // Node and the browser can have different versions of the Norwegian date format
-      <time dateTime={date.toISOString()} suppressHydrationWarning>
-         {timeFormat.format(date)}
+      <time dateTime={dateTime.toISOString()} suppressHydrationWarning>
+         {timeFormat.format(dateTime)}
       </time>
    );
 };

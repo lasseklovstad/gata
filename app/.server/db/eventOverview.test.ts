@@ -44,13 +44,13 @@ const createAdmin = async (name: string) => {
 const createEvent = (createdBy: string, title: string, values: Partial<Parameters<typeof insertEvent>[0]> = {}) =>
    insertEvent({ title, description: "", createdBy, ...values });
 
-const createPost = async (eventId: number, userId: string, message: string, dateTime: string) => {
+const createPost = async (eventId: number, userId: string, message: string, dateTime: Date) => {
    const messageId = await insertEventMessage(eventId, userId, message);
    await db.update(messages).set({ dateTime }).where(eq(messages.id, messageId));
    return messageId;
 };
 
-const createPoll = async (eventId: number, name: string, createdAt: string | null) => {
+const createPoll = async (eventId: number, name: string, createdAt: Date | null) => {
    await insertNewPoll(
       eventId,
       { name, type: "text", canSelectMultiple: false, canAddSuggestions: false, isAnonymous: false },
@@ -59,14 +59,14 @@ const createPoll = async (eventId: number, name: string, createdAt: string | nul
    await db.update(poll).set({ createdAt }).where(eq(poll.name, name));
 };
 
-const uploadImages = async (eventId: number, cloudIds: string[], uploadedAt?: string | null, type = "image/jpeg") => {
+const uploadImages = async (eventId: number, cloudIds: string[], uploadedAt?: Date | null, type = "image/jpeg") => {
    await insertAzureBlob(
       eventId,
       cloudIds.map((cloudId) => ({ cloudId, cloudUrl: `/${cloudId}`, width: 1, height: 1, type, uploadedAt }))
    );
 };
 
-const createReport = async (type: ReportType, title: string, createdDate: string, lastModifiedDate = createdDate) => {
+const createReport = async (type: ReportType, title: string, createdDate: Date, lastModifiedDate = createdDate) => {
    const [{ id }] = await db
       .insert(gataReport)
       .values({ type, title, createdDate, lastModifiedDate, lastModifiedBy: "kari" })
@@ -101,9 +101,9 @@ describe("events that are hidden or deleted", () => {
       const upcoming = await createEvent(createdBy, "Kommende", { startDate: "2026-07-01", visibility });
       const withoutDate = await createEvent(createdBy, "Uten dato", { visibility });
       const past = await createEvent(createdBy, "Tidligere", { startDate: "2026-01-01", visibility });
-      await createPost(past, createdBy, "Hei", "2026-06-01 10:00:00");
-      await createPoll(past, "Hva?", "2026-06-01 11:00:00");
-      await uploadImages(past, ["bilde"], "2026-06-01 12:00:00");
+      await createPost(past, createdBy, "Hei", new Date("2026-06-01T10:00:00Z"));
+      await createPoll(past, "Hva?", new Date("2026-06-01T11:00:00Z"));
+      await uploadImages(past, ["bilde"], new Date("2026-06-01T12:00:00Z"));
       return [upcoming, withoutDate, past];
    };
 
@@ -179,10 +179,10 @@ describe("getRecentActivity", () => {
       const userId = await createUser("kari");
       const trip = await createEvent(userId, "Hyttetur");
       const party = await createEvent(userId, "Sommerfest");
-      await createPost(trip, userId, "Eldst", "2026-06-01 10:00:00");
-      await createPoll(party, "Hva skal vi spise?", "2026-06-02 10:00:00");
-      await uploadImages(trip, ["a"], "2026-06-03 10:00:00");
-      await createPost(party, userId, "Nyest", "2026-06-04 10:00:00");
+      await createPost(trip, userId, "Eldst", new Date("2026-06-01T10:00:00Z"));
+      await createPoll(party, "Hva skal vi spise?", new Date("2026-06-02T10:00:00Z"));
+      await uploadImages(trip, ["a"], new Date("2026-06-03T10:00:00Z"));
+      await createPost(party, userId, "Nyest", new Date("2026-06-04T10:00:00Z"));
 
       const activity = await getRecentActivity(userId);
       expect(activity).toMatchObject([
@@ -197,12 +197,12 @@ describe("getRecentActivity", () => {
    it("has news and documents among the events, without deleted ones", async () => {
       const userId = await createUser("kari");
       const eventId = await createEvent(userId, "Hyttetur");
-      await createReport(ReportType.NEWS, "Eldst nyhet", "2026-06-01 10:00:00");
-      await createPost(eventId, userId, "Hei", "2026-06-02 10:00:00");
-      await createReport(ReportType.DOCUMENT, "Vedtekter", "2026-06-03 10:00:00");
-      await createReport(ReportType.NEWS, "Nyest nyhet", "2026-06-04 10:00:00");
-      await deleteReport(await createReport(ReportType.NEWS, "Slettet", "2026-06-05 10:00:00"));
-      await deleteReport(await createReport(ReportType.DOCUMENT, "Slettet", "2026-06-05 10:00:00"));
+      await createReport(ReportType.NEWS, "Eldst nyhet", new Date("2026-06-01T10:00:00Z"));
+      await createPost(eventId, userId, "Hei", new Date("2026-06-02T10:00:00Z"));
+      await createReport(ReportType.DOCUMENT, "Vedtekter", new Date("2026-06-03T10:00:00Z"));
+      await createReport(ReportType.NEWS, "Nyest nyhet", new Date("2026-06-04T10:00:00Z"));
+      await deleteReport(await createReport(ReportType.NEWS, "Slettet", new Date("2026-06-05T10:00:00Z")));
+      await deleteReport(await createReport(ReportType.DOCUMENT, "Slettet", new Date("2026-06-05T10:00:00Z")));
 
       const activity = await getRecentActivity(userId);
       expect(activity).toMatchObject([
@@ -215,17 +215,32 @@ describe("getRecentActivity", () => {
 
    it("moves a document up when it changes, but not news", async () => {
       const userId = await createUser("kari");
-      await createReport(ReportType.NEWS, "Nyhet", "2026-06-01 10:00:00", "2026-06-09 10:00:00");
-      await createReport(ReportType.DOCUMENT, "Endret", "2026-01-01 10:00:00", "2026-06-03 10:00:00");
+      await createReport(ReportType.NEWS, "Nyhet", new Date("2026-06-01T10:00:00Z"), new Date("2026-06-09T10:00:00Z"));
+      await createReport(
+         ReportType.DOCUMENT,
+         "Endret",
+         new Date("2026-01-01T10:00:00Z"),
+         new Date("2026-06-03T10:00:00Z")
+      );
       // 23:30 the same day, and 00:30 the next day in Norway
-      await createReport(ReportType.DOCUMENT, "Samme dag", "2026-06-04 10:00:00", "2026-06-04 21:30:00");
-      await createReport(ReportType.DOCUMENT, "Neste dag", "2026-06-04 10:00:00", "2026-06-04 22:30:00");
+      await createReport(
+         ReportType.DOCUMENT,
+         "Samme dag",
+         new Date("2026-06-04T10:00:00Z"),
+         new Date("2026-06-04T21:30:00Z")
+      );
+      await createReport(
+         ReportType.DOCUMENT,
+         "Neste dag",
+         new Date("2026-06-04T10:00:00Z"),
+         new Date("2026-06-04T22:30:00Z")
+      );
 
       expect(await getRecentActivity(userId)).toMatchObject([
          { title: "Neste dag", isNew: false },
          { title: "Samme dag", isNew: true },
-         { title: "Endret", isNew: false, dateTime: "2026-06-03 10:00:00" },
-         { title: "Nyhet", dateTime: "2026-06-01 10:00:00" },
+         { title: "Endret", isNew: false, dateTime: new Date("2026-06-03T10:00:00Z") },
+         { title: "Nyhet", dateTime: new Date("2026-06-01T10:00:00Z") },
       ]);
    });
 
@@ -233,22 +248,36 @@ describe("getRecentActivity", () => {
       const userId = await createUser("kari");
       const trip = await createEvent(userId, "Hyttetur");
       const party = await createEvent(userId, "Sommerfest");
-      await uploadImages(trip, ["a", "b", "c"], "2026-06-01 10:00:00");
-      await uploadImages(trip, ["d", "e", "f"], "2026-06-01 12:00:00");
-      await uploadImages(trip, ["g"], "2026-06-02 10:00:00");
-      await uploadImages(party, ["h"], "2026-06-01 11:00:00");
+      await uploadImages(trip, ["a", "b", "c"], new Date("2026-06-01T10:00:00Z"));
+      await uploadImages(trip, ["d", "e", "f"], new Date("2026-06-01T12:00:00Z"));
+      await uploadImages(trip, ["g"], new Date("2026-06-02T10:00:00Z"));
+      await uploadImages(party, ["h"], new Date("2026-06-01T11:00:00Z"));
       await deleteEventCloudinaryImage("f");
 
       const activity = await getRecentActivity(userId);
       expect(activity).toMatchObject([
-         { eventId: trip, dateTime: "2026-06-02 10:00:00", numberOfPhotos: 1 },
-         { eventId: trip, dateTime: "2026-06-01 12:00:00", numberOfPhotos: 5 },
-         { eventId: party, dateTime: "2026-06-01 11:00:00", numberOfPhotos: 1 },
+         { eventId: trip, dateTime: new Date("2026-06-02T10:00:00Z"), numberOfPhotos: 1 },
+         { eventId: trip, dateTime: new Date("2026-06-01T12:00:00Z"), numberOfPhotos: 5 },
+         { eventId: party, dateTime: new Date("2026-06-01T11:00:00Z"), numberOfPhotos: 1 },
       ]);
       const thumbnails = activity.map((item) =>
          item.type === "photos" ? item.thumbnails.map((thumbnail) => thumbnail.cloudId) : undefined
       );
       expect(thumbnails).toEqual([["g"], ["e", "d", "c", "b"], ["h"]]);
+   });
+
+   it("starts a new group of photos at midnight in Norway", async () => {
+      const userId = await createUser("kari");
+      const eventId = await createEvent(userId, "Hyttetur");
+      // 23:30 on June 1st, and 00:30 and 02:30 on June 2nd in Norway
+      await uploadImages(eventId, ["before"], new Date("2026-06-01T21:30:00Z"));
+      await uploadImages(eventId, ["after"], new Date("2026-06-01T22:30:00Z"));
+      await uploadImages(eventId, ["later"], new Date("2026-06-02T00:30:00Z"));
+
+      expect(await getRecentActivity(userId)).toMatchObject([
+         { numberOfPhotos: 2, thumbnails: [{ cloudId: "later" }, { cloudId: "after" }] },
+         { numberOfPhotos: 1, thumbnails: [{ cloudId: "before" }] },
+      ]);
    });
 
    it("dates new polls and photos, and leaves out those from before they had a date", async () => {
@@ -268,7 +297,7 @@ describe("getRecentActivity", () => {
       const activity = await getRecentActivity(userId);
       expect(activity.map((item) => item.type).sort()).toEqual(["photos", "poll"]);
       for (const { dateTime } of activity) {
-         expect(Math.abs(Date.now() - new Date(dateTime + "Z").valueOf())).toBeLessThan(60_000);
+         expect(Math.abs(Date.now() - dateTime.valueOf())).toBeLessThan(60_000);
       }
    });
 });
