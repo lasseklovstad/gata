@@ -8,7 +8,7 @@ import webpush from "web-push";
 
 import { db } from "db/config.server";
 import { role, userRoles } from "db/schema";
-import { getRecapYears } from "~/.server/data-layer/yearlyRecap";
+import { getRecapYears, publishLastYearsRecap } from "~/.server/data-layer/yearlyRecap";
 import { getRecentActivity } from "~/.server/db/eventOverview";
 import { insertEvent } from "~/.server/db/gataEvent";
 import { insertPushSubscription } from "~/.server/db/pushSubscriptions";
@@ -104,6 +104,48 @@ describe("publishing a recap", () => {
       await insertEvent({ title: "Gammel", description: "", createdBy: admin, startDate: `${lastYear - 1}-06-01` });
       await expect(publish("admin", lastYear - 1)).rejects.toMatchObject({ status: 400 });
       await expect(publish("admin", lastYear + 2)).rejects.toMatchObject({ status: 400 });
+   });
+});
+
+describe("publishing the recap of last year on New Year's Day", () => {
+   it("happens once, from 9 in Norway, and notifies all members", async () => {
+      const kari = await addUser("kari", [RoleName.Member]);
+      await addUser("admin", [RoleName.Member, RoleName.Admin]);
+      await addUser("fremmed", []);
+
+      await publishLastYearsRecap(new Date("2027-01-01T07:59:00Z"));
+      expect(notified).toEqual([]);
+      await publishLastYearsRecap(new Date("2027-01-01T08:00:00Z"));
+      expect(notified.sort()).toEqual(["admin", "kari"]);
+      expect(await getRecentActivity(kari)).toMatchObject([{ type: "recap", id: 2026 }]);
+
+      await publishLastYearsRecap(new Date("2027-01-01T08:10:00Z"));
+      expect(notified).toHaveLength(2);
+   });
+
+   it("catches up in the evening, but not at night or the next day", async () => {
+      await addUser("kari", [RoleName.Member]);
+      await publishLastYearsRecap(new Date("2027-01-01T20:00:00Z"));
+      await publishLastYearsRecap(new Date("2027-01-02T08:00:00Z"));
+      expect(notified).toEqual([]);
+      await publishLastYearsRecap(new Date("2027-01-01T19:59:00Z"));
+      expect(notified).toEqual(["kari"]);
+   });
+
+   it("does not notify again when an admin has already published it", async () => {
+      await addUser("kari", [RoleName.Member]);
+      await insertPublishedRecap(2026);
+      await publishLastYearsRecap(new Date("2027-01-01T08:00:00Z"));
+      expect(notified).toEqual([]);
+   });
+
+   it("tries again when the push service is temporarily down", async () => {
+      await addUser("kari", [RoleName.Member]);
+      server.use(
+         http.post("https://push.example.com/:name", () => new HttpResponse(null, { status: 503 }), { once: true })
+      );
+      await publishLastYearsRecap(new Date("2027-01-01T08:00:00Z"), [0]);
+      expect(notified).toEqual(["kari"]);
    });
 });
 
