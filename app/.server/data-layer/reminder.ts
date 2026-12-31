@@ -3,7 +3,7 @@ import type { PushSubscription } from "web-push";
 import { formatCountdown, getDateInNorway, getHourInNorway, getSecondsUntilMidnightInNorway } from "~/utils/date.utils";
 
 import { getSubscriptionByUserId } from "../db/pushSubscriptions";
-import { claimReminders, type DueReminder } from "../db/reminder";
+import { claimReminders, releaseReminders, type DueReminder } from "../db/reminder";
 import { sendPushNotification } from "../services/pushNoticiationService";
 
 // In Norway. If the server is down at the first hour, the reminders are sent later the same day, but not at night.
@@ -33,7 +33,8 @@ const createNotification = (reminder: DueReminder, today: string) => {
 };
 
 /**
- * Sends the reminders for the day. Does nothing at night, or if they are already sent, so it's safe to call often.
+ * Sends the reminders for the day that aren't already sent. Does nothing at night. Safe to call often.
+ * Reminders that didn't reach any of the member's devices are sent the next time it's called the same day.
  * @throws if some of them couldn't be sent, after trying to send all of them
  */
 export const sendDailyReminders = async (now: Date, retryDelays = RETRY_DELAYS) => {
@@ -44,18 +45,24 @@ export const sendDailyReminders = async (now: Date, retryDelays = RETRY_DELAYS) 
    const today = getDateInNorway(now);
    // "I morgen" is wrong the next day, so don't deliver to devices that are offline until then
    const timeToLiveSeconds = getSecondsUntilMidnightInNorway(now);
-   const errors = await Promise.all(
+   const results = await Promise.all(
       claimReminders(today).map(async (reminder) => {
          const { body, url } = createNotification(reminder, today);
          const subscriptions = await getSubscriptionByUserId(reminder.userId);
-         return await sendPushNotification(
+         const result = await sendPushNotification(
             subscriptions.map((s) => s.subscription as PushSubscription),
             { body, data: { url }, icon: "/logo192.png" },
             { timeToLiveSeconds, retryDelays }
          );
+         return { ...result, reminder };
       })
    );
-   if (errors.flat().length > 0) {
-      throw new AggregateError(errors.flat(), `${errors.flat().length} reminders could not be sent`);
+   releaseReminders(
+      results.filter((result) => result.canSendAgain).map((result) => result.reminder),
+      today
+   );
+   const errors = results.flatMap((result) => result.errors);
+   if (errors.length > 0) {
+      throw new AggregateError(errors, `${errors.length} reminders could not be sent`);
    }
 };

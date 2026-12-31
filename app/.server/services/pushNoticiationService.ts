@@ -49,24 +49,31 @@ const sendWithRetries = async (
    }
 };
 
-/** @returns the errors from the subscriptions that couldn't be reached, except those that no longer exist */
+/**
+ * @returns the errors from the subscriptions that couldn't be reached, except those that no longer exist, and whether
+ * the same notification can be sent again later without anyone getting it twice
+ */
 export const sendPushNotification = async (
    subscriptions: PushSubscription[],
    notification: NotificationOptions & { title?: string },
    options: SendOptions = {}
 ) => {
    const errors: unknown[] = [];
-   await Promise.all(
-      subscriptions.map((subscription) =>
-         sendWithRetries(subscription, JSON.stringify(notification), options).catch(async (error) => {
+   const delivered = await Promise.all(
+      subscriptions.map(async (subscription) => {
+         try {
+            await sendWithRetries(subscription, JSON.stringify(notification), options);
+            return true;
+         } catch (error) {
             console.log(error);
             if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
                await deletePushSubscription(error.endpoint);
             } else {
                errors.push(error);
             }
-         })
-      )
+            return false;
+         }
+      })
    );
-   return errors;
+   return { errors, canSendAgain: !delivered.includes(true) && errors.length > 0 && errors.every(canRetry) };
 };

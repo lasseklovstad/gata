@@ -1,5 +1,21 @@
 import { addDays, formatISO, parseISO, subDays } from "date-fns";
-import { and, count, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
+import {
+   and,
+   count,
+   eq,
+   exists,
+   gte,
+   inArray,
+   isNotNull,
+   isNull,
+   lt,
+   lte,
+   ne,
+   notExists,
+   or,
+   sql,
+   type AnyColumn,
+} from "drizzle-orm";
 
 import { db } from "db/config.server";
 import {
@@ -21,7 +37,8 @@ const ANSWER_DAYS_AFTER_DATE_ANNOUNCED = [7, 14];
 const ANSWER_DAYS_BEFORE_EVENT = [14, 2];
 /** For the same event. Only matters if the date is changed. */
 const MAX_ANSWER_REMINDERS = 4;
-const VOTE_DAYS_AFTER_POLL_CREATED = 2;
+/** Counted from when members could first vote, or could vote again */
+const VOTE_DAYS_AFTER_POLL_OPENED = 2;
 const VOTE_DAYS_BETWEEN_REMINDERS = 5;
 /** For the same poll */
 const MAX_VOTE_REMINDERS = 2;
@@ -46,6 +63,23 @@ const canBeReminded = () =>
 
 const isParticipantInEvent = and(eq(eventParticipants.eventId, gataEvent.id), eq(eventParticipants.userId, user.id));
 
+const inNorway = (timestamp: AnyColumn) => sql<string | null>`date_in_norway(${timestamp})`;
+
+const isNotRemindedToday = (type: "answer" | "tomorrow", today: string) =>
+   notExists(
+      db
+         .select({ id: reminder.id })
+         .from(reminder)
+         .where(
+            and(
+               eq(reminder.type, type),
+               eq(reminder.eventId, gataEvent.id),
+               eq(reminder.userId, user.id),
+               eq(reminder.sentDate, today)
+            )
+         )
+   );
+
 const eventColumns = {
    userId: user.id,
    eventId: gataEvent.id,
@@ -69,17 +103,22 @@ const findAnswerReminders = (today: string) => {
             or(
                and(
                   inArray(
-                     sql`date_in_norway(${gataEvent.dateAnnouncedAt})`,
+                     inNorway(gataEvent.dateAnnouncedAt),
                      ANSWER_DAYS_AFTER_DATE_ANNOUNCED.map((days) => daysBefore(today, days))
                   ),
                   gte(gataEvent.startDate, today)
                ),
-               inArray(
-                  gataEvent.startDate,
-                  ANSWER_DAYS_BEFORE_EVENT.map((days) => daysAfter(today, days))
+               and(
+                  inArray(
+                     gataEvent.startDate,
+                     ANSWER_DAYS_BEFORE_EVENT.map((days) => daysAfter(today, days))
+                  ),
+                  // They have just been told about the event
+                  or(isNull(gataEvent.dateAnnouncedAt), ne(inNorway(gataEvent.dateAnnouncedAt), today))
                )
             ),
             isNull(eventParticipants.isParticipating),
+            isNotRemindedToday("answer", today),
             lt(sql`${numberOfReminders}`, MAX_ANSWER_REMINDERS)
          )
       )
@@ -94,12 +133,18 @@ const findTomorrowReminders = (today: string) =>
       .innerJoin(user, sql`true`)
       .innerJoin(eventParticipants, isParticipantInEvent)
       .where(
-         and(canBeReminded(), eq(gataEvent.startDate, daysAfter(today, 1)), eq(eventParticipants.isParticipating, true))
+         and(
+            canBeReminded(),
+            eq(gataEvent.startDate, daysAfter(today, 1)),
+            eq(eventParticipants.isParticipating, true),
+            isNotRemindedToday("tomorrow", today)
+         )
       )
       .all()
       .map((row) => ({ type: "tomorrow" as const, ...row }));
 
 const findVoteReminders = (today: string) => {
+   const lastDayOpened = daysBefore(today, VOTE_DAYS_AFTER_POLL_OPENED);
    const voteReminders = db
       .select({ count: count() })
       .from(reminder)
@@ -126,12 +171,15 @@ const findVoteReminders = (today: string) => {
             or(isNull(eventParticipants.isParticipating), eq(eventParticipants.isParticipating, true)),
             or(
                and(
-                  lte(sql`date_in_norway(${poll.createdAt})`, daysBefore(today, VOTE_DAYS_AFTER_POLL_CREATED)),
+                  lte(inNorway(poll.createdAt), lastDayOpened),
                   or(isNull(gataEvent.startDate), gte(gataEvent.startDate, today))
                ),
                // Polls from before createdAt was added can be years old, so they need an event that is still to come
                and(isNull(poll.createdAt), isNotNull(gataEvent.startDate), gte(gataEvent.startDate, today))
             ),
+            // Members couldn't vote before the event was published, or while the poll was finished
+            or(isNull(gataEvent.publishedAt), lte(inNorway(gataEvent.publishedAt), lastDayOpened)),
+            or(isNull(poll.reopenedAt), lte(inNorway(poll.reopenedAt), lastDayOpened)),
             notExists(
                db
                   .select({ userId: pollVote.userId })
@@ -161,22 +209,39 @@ const findVoteReminders = (today: string) => {
 export type DueReminder = ReturnType<typeof claimReminders>[number];
 
 /**
- * Finds the reminders for a day and saves them as sent, all or nothing. They are saved before they are sent, so if the
- * server stops in between, a reminder is lost instead of sent twice.
+ * Finds the reminders to send now and saves them as sent, all or nothing. They are saved before they are sent, so if
+ * the server stops in between, a reminder is lost instead of sent twice.
+ *
+ * Answer and vote reminders are only looked for once a day. Reminders about tomorrow are looked for every time, since
+ * events can be moved and members can sign up during the day.
  * @param today yyyy-MM-dd
- * @returns nothing if the reminders for the day are already claimed
  */
 export const claimReminders = (today: string) =>
    db.transaction((tx) => {
       const { changes } = tx.insert(reminderRun).values({ date: today }).onConflictDoNothing().run();
-      if (changes === 0) {
-         return [];
-      }
+      const isFirstRun = changes > 0;
       // SQLite has a single connection here, so these are part of the transaction
-      const reminders = [...findTomorrowReminders(today), ...findAnswerReminders(today), ...findVoteReminders(today)];
-      reminders.forEach(({ userId, type, eventId, ...rest }) => {
-         const pollId = "pollId" in rest ? rest.pollId : null;
-         tx.insert(reminder).values({ userId, type, eventId, pollId, sentDate: today }).run();
+      const reminders = [
+         ...findTomorrowReminders(today),
+         ...(isFirstRun ? [...findAnswerReminders(today), ...findVoteReminders(today)] : []),
+      ];
+      return reminders.map((dueReminder) => {
+         const { userId, type, eventId } = dueReminder;
+         const pollId = "pollId" in dueReminder ? dueReminder.pollId : null;
+         const { id } = tx
+            .insert(reminder)
+            .values({ userId, type, eventId, pollId, sentDate: today })
+            .returning({ id: reminder.id })
+            .get();
+         return { ...dueReminder, id };
       });
-      return reminders;
+   });
+
+/** Makes reminders that didn't reach anyone available again, so they are sent later the same day if still relevant */
+export const releaseReminders = (reminders: DueReminder[], today: string) =>
+   db.transaction((tx) => {
+      reminders.forEach(({ id }) => tx.delete(reminder).where(eq(reminder.id, id)).run());
+      if (reminders.some(({ type }) => type !== "tomorrow")) {
+         tx.delete(reminderRun).where(eq(reminderRun.date, today)).run();
+      }
    });

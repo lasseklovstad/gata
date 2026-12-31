@@ -91,8 +91,15 @@ const createUser = async (name: string, roleName = RoleName.Member) => {
    return userId;
 };
 
+/** Published long ago, unless the test runs it on a date */
 const createEvent = (createdBy: string, values: Partial<Parameters<typeof insertEvent>[0]> = {}) =>
-   insertEvent({ title: "Hyttetur", description: "", createdBy, ...values });
+   insertEvent({
+      title: "Hyttetur",
+      description: "",
+      createdBy,
+      ...(vi.isFakeTimers() ? {} : { publishedAt: noon("2026-01-01") }),
+      ...values,
+   });
 
 const createPoll = async (eventId: number, createdAt: Date | null) => {
    await insertNewPoll(
@@ -233,7 +240,44 @@ describe("delivery", () => {
       await createReminder();
       const getAttempts = failTimes(1, () => HttpResponse.error());
       await expect(sendDailyReminders(noon("2026-06-15"), [1, 1])).rejects.toThrow("1 reminders could not be sent");
+      await sendDailyReminders(new Date("2026-06-15T10:10:00Z"), []);
       expect(getAttempts()).toBe(1);
+      expect(pushes).toEqual([]);
+   });
+
+   it("sends all kinds of reminders once after an outage, and only counts those that were delivered", async () => {
+      const kari = await createUser("kari");
+      const tomorrow = await createEvent(kari, { startDate: "2026-06-16" });
+      await updateIsUserParticipating(tomorrow, kari, true, null);
+      await createEvent(kari, { startDate: "2026-06-29" });
+      const withPoll = await createEvent(kari);
+      await createPoll(withPoll, noon("2026-06-01"));
+      failTimes(6, () => new HttpResponse(null, { status: 503 }));
+
+      await expect(sendDailyReminders(new Date("2026-06-15T08:00:00Z"), [])).rejects.toThrow("3 reminders");
+      await expect(sendDailyReminders(new Date("2026-06-15T08:10:00Z"), [])).rejects.toThrow("3 reminders");
+      expect(pushes).toEqual([]);
+
+      await sendDailyReminders(new Date("2026-06-15T08:20:00Z"), []);
+      await sendDailyReminders(new Date("2026-06-15T08:30:00Z"), []);
+      expect(pushes.map((push) => push.url).sort()).toEqual(
+         [`/event/${tomorrow}`, `/event/${tomorrow + 1}`, `/event/${withPoll}/polls`].sort()
+      );
+      // The second and last vote reminder is still left
+      await sendDailyReminders(noon("2026-06-20"), []);
+      expect(pushes.filter((push) => push.url.endsWith("/polls"))).toHaveLength(2);
+   });
+
+   it("doesn't send again when one of the member's devices got it", async () => {
+      await createReminder();
+      const [{ userId, subscription }] = await db.select().from(pushSubscriptions);
+      const endpoint = "https://push.example.com/broken";
+      await insertPushSubscription(userId, endpoint, { ...(subscription as object), endpoint });
+      server.use(http.post(endpoint, () => new HttpResponse(null, { status: 503 })));
+
+      await expect(sendDailyReminders(noon("2026-06-15"), [])).rejects.toThrow("1 reminders could not be sent");
+      await sendDailyReminders(new Date("2026-06-15T10:10:00Z"), []);
+      expect(pushes).toHaveLength(1);
    });
 });
 
@@ -315,6 +359,16 @@ describe("events", () => {
       expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-03": ["kari"] });
    });
 
+   it.each(["2026-06-15", "2026-06-03"])(
+      "doesn't ask for an answer the day the date is announced, for an event on %s",
+      async (startDate) => {
+         const kari = await createUser("kari");
+         await onDate("2026-06-01", () => createEvent(kari, { startDate }));
+         await sendDailyReminders(noon("2026-06-01"));
+         expect(pushes).toEqual([]);
+      }
+   );
+
    it("asks for an answer once when it's both 14 days after the date was announced and 14 days before", async () => {
       const eventId = await createEvent(await createUser("kari"), {
          dateAnnouncedAt: noon("2026-06-01"),
@@ -347,6 +401,24 @@ describe("events", () => {
       await updateEvent(eventId, { startDate: "2026-06-26" });
       expect(await sendOnDays("2026-06-16", 15)).toEqual({ "2026-06-25": ["kari"] });
    });
+
+   it("reminds participants when the event is moved to tomorrow or they sign up later in the day", async () => {
+      const kari = await createUser("kari");
+      const ola = await createUser("ola");
+      const eventId = await createEvent(kari, { startDate: "2026-06-25" });
+      await updateIsUserParticipating(eventId, kari, true, null);
+      await sendDailyReminders(new Date("2026-06-15T08:00:00Z"));
+      expect(pushes).toEqual([]);
+
+      await updateEvent(eventId, { startDate: "2026-06-16" });
+      await sendDailyReminders(new Date("2026-06-15T09:10:00Z"));
+      expect(pushes.map((push) => push.to)).toEqual(["kari"]);
+
+      await updateIsUserParticipating(eventId, ola, true, null);
+      await sendDailyReminders(new Date("2026-06-15T09:20:00Z"));
+      await sendDailyReminders(new Date("2026-06-15T09:30:00Z"));
+      expect(pushes.map((push) => push.to)).toEqual(["kari", "ola"]);
+   });
 });
 
 describe("polls", () => {
@@ -359,6 +431,30 @@ describe("polls", () => {
 
       expect(await sendOnDays("2026-06-01", 30)).toEqual({ "2026-06-03": ["ola"], "2026-06-08": ["ola"] });
       expect(pushes).toEqual([]);
+   });
+
+   it("counts from when the event is published", async () => {
+      const kari = await createUser("kari");
+      await createUser("ola");
+      const eventId = await onDate("2026-06-01", () => createEvent(kari, { visibility: "event-organizers" }));
+      const { pollId, optionId } = await createPoll(eventId, noon("2026-06-01"));
+      await insertPollVote({ pollId, userId: kari, options: [optionId] });
+
+      await onDate("2026-06-20", () => updateEvent(eventId, { visibility: "everyone" }));
+      // Other changes don't start the count again
+      await onDate("2026-06-21", () => updateEvent(eventId, { title: "Fjelltur" }));
+      expect(await sendOnDays("2026-06-20", 20)).toEqual({ "2026-06-22": ["ola"], "2026-06-27": ["ola"] });
+   });
+
+   it("counts from when the poll is made active again", async () => {
+      const eventId = await createEvent(await createUser("kari"));
+      const { pollId } = await createPoll(eventId, noon("2026-06-01"));
+      await onDate("2026-06-02", () => updatePoll(pollId, { isActive: false }));
+
+      await onDate("2026-06-20", () => updatePoll(pollId, { isActive: true }));
+      // Other changes don't start the count again
+      await onDate("2026-06-21", () => updatePoll(pollId, { name: "Middag", isActive: true }));
+      expect(await sendOnDays("2026-06-20", 20)).toEqual({ "2026-06-22": ["kari"], "2026-06-27": ["kari"] });
    });
 
    it("leaves out members who can't attend the event", async () => {

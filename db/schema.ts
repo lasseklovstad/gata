@@ -195,6 +195,8 @@ export const gataEvent = sqliteTable("gata_event", {
    isDeleted: integer("is_deleted", { mode: "boolean" }).default(false).notNull(),
    // When everyone could first see the event with a date. Missing if they can't, or if it was before the column was added.
    dateAnnouncedAt: timestamp("date_announced_at"),
+   // When everyone could first see the event. Missing if they can't, or if it was before the column was added.
+   publishedAt: timestamp("published_at"),
 });
 
 /** The recap is worked out from the events of the year. This only has the years members have been notified about. */
@@ -237,6 +239,8 @@ export const poll = sqliteTable("poll", {
    isActive: integer("is_active", { mode: "boolean" }).default(true).notNull(),
    // Missing on polls from before the column was added.
    createdAt: timestamp("created_at").$defaultFn(() => new Date()),
+   // The last time it was made active again after being finished
+   reopenedAt: timestamp("reopened_at"),
 });
 
 export const pollOption = sqliteTable("poll_option", {
@@ -325,7 +329,7 @@ export const eventParticipants = sqliteTable(
    (table) => ({ pk: primaryKey({ columns: [table.eventId, table.userId] }) })
 );
 
-/** The days the reminders were sent, so a restart doesn't send them again */
+/** The days the answer and vote reminders were sent, so they are only looked for once a day */
 export const reminderRun = sqliteTable("reminder_run", {
    date: text("date").primaryKey(), // yyyy-MM-dd
 });
