@@ -3,7 +3,6 @@ import { zfd } from "zod-form-data";
 
 export const pollVoteSchema = zfd.formData({
    pollId: zfd.numeric(),
-   userId: zfd.text(),
    options: zfd.repeatable(z.array(z.coerce.number())),
 });
 

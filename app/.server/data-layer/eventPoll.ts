@@ -44,7 +44,7 @@ export const updatePollAndNotify = async (
 };
 
 export const addPollVoteAndNotify = async (loggedInUser: User, eventId: number, form: PollVoteSchema) => {
-   await insertPollVote(form);
+   await insertPollVote({ ...form, userId: loggedInUser.id });
    const subscriptions = await getAllSubscriptionEventOrganizers(eventId, loggedInUser.id);
    const event = await getEvent(eventId);
    const [poll] = await getPoll(form.pollId);
