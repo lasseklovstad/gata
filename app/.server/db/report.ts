@@ -1,9 +1,9 @@
-import { desc, eq, sql, and } from "drizzle-orm";
+import { desc, eq, and } from "drizzle-orm";
 
 import { db } from "db/config.server";
 import { gataReport } from "db/schema";
 import { ReportType } from "~/types/GataReport.type";
-import { getDateInNorway, getDateWithTimeZone } from "~/utils/date.utils";
+import { getDateInNorway } from "~/utils/date.utils";
 import type { ReportSchema } from "~/utils/formSchema";
 
 import type { User } from "./user";
@@ -60,11 +60,9 @@ export const getRecentDocuments = async (limit: number) => {
       type: "document" as const,
       ...document,
       // The content is written after the document is created, so changes on the first day are part of making it
-      isNew: getDay(createdDate) === getDay(document.dateTime),
+      isNew: getDateInNorway(createdDate) === getDateInNorway(document.dateTime),
    }));
 };
-
-const getDay = (dateTime: string) => getDateInNorway(getDateWithTimeZone(dateTime));
 
 export const getReportSimple = async (reportId: string) => {
    const [result] = await db
@@ -117,7 +115,7 @@ export const updateReport = async (reportId: string, values: ReportSchema, logge
          ...values,
          type: ReportType[values.type],
          lastModifiedBy: loggedInUser.name,
-         lastModifiedDate: sql`(CURRENT_TIMESTAMP)`,
+         lastModifiedDate: new Date(),
       })
       .where(eq(gataReport.id, reportId));
 };
@@ -132,7 +130,7 @@ export const updateReportContent = async (reportId: string, content: string, log
       .set({
          content,
          lastModifiedBy: loggedInUser.name,
-         lastModifiedDate: sql`(CURRENT_TIMESTAMP)`,
+         lastModifiedDate: new Date(),
       })
       .where(eq(gataReport.id, reportId));
 };

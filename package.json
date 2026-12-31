@@ -16,7 +16,7 @@
     "knip": "knip",
     "typecheck": "react-router typegen && tsc",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "tsx --import dotenv/config db/config.server.ts",
     "db:push": "drizzle-kit push",
     "db:up": "drizzle-kit up",
     "db:drop": "drizzle-kit drop",
