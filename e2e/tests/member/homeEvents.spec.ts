@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { addDays, formatDate, parseISO, subYears } from "date-fns";
 
+import { DocumentPage } from "e2e/pages/DocumentPage";
 import { env } from "e2e/pages/Environment";
 import { EventActivityPage } from "e2e/pages/EventActivityPage";
 import { EventFormPage } from "e2e/pages/EventFormPage";
@@ -74,6 +75,32 @@ test("Should link to recent posts and polls from the home page", async ({ member
    await homePage.goto();
    await homePage.listActivity.getByRole("link", { name: "Hvem kan kjøre?" }).click();
    await expect(EventActivityPage(adminPage).getPostListItem("Hvem kan kjøre?")).toBeVisible();
+});
+
+test("Should link to recent news and documents from the home page", async ({ memberPage, adminPage }) => {
+   const homePage = HomePage(memberPage);
+   const adminHomePage = HomePage(adminPage);
+   const adminDocumentPage = new DocumentPage(adminPage);
+   await adminHomePage.goto();
+   await adminHomePage.addNews("Ny nettside", "Beskrivelse");
+   await adminPage.goto("/report/new");
+   await adminHomePage.addNewsModal.fillForm("Vedtekter", "Regler for Gata");
+   await adminDocumentPage.validateTitleAndDescription("Vedtekter", "Regler for Gata");
+
+   // Too small to show the news without scrolling
+   await memberPage.setViewportSize({ width: 1000, height: 300 });
+   await homePage.goto();
+   await expect(homePage.getNewsListItem("Ny nettside")).not.toBeInViewport();
+   await homePage.listActivity.getByRole("link", { name: "Ny nettside" }).click();
+   await expect(homePage.getNewsListItem("Ny nettside")).toBeInViewport();
+
+   await homePage.listActivity.getByRole("link", { name: "Vedtekter" }).click();
+   await new DocumentPage(memberPage).validateTitleAndDescription("Vedtekter", "Regler for Gata");
+
+   await adminDocumentPage.deleteDocument();
+   await expect(adminPage.getByRole("heading", { name: "Aktuelle dokumenter" })).toBeVisible();
+   await adminHomePage.goto();
+   await adminHomePage.deleteNews("Ny nettside");
 });
 
 test("Should find past events in the archive", async ({ memberPage }) => {

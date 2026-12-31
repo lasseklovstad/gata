@@ -1,4 +1,4 @@
-import { Image, Vote } from "lucide-react";
+import { FileText, Image, Newspaper, Vote } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { href, Link } from "react-router";
@@ -9,6 +9,8 @@ import { CloudImage } from "~/components/CloudImage";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { getDateWithTimeZone } from "~/utils/date.utils";
+
+import { getNewsItemId } from "./News";
 
 type Props = {
    activities: Activity[];
@@ -47,6 +49,32 @@ export const ActivityFeed = ({ activities }: Props) => {
 };
 
 const ActivityItem = ({ activity }: { activity: Activity }) => {
+   if (activity.type === "news") {
+      return (
+         <ActivityLink
+            to={`#${getNewsItemId(activity.id)}`}
+            icon={<Newspaper />}
+            title="Ny nyhet"
+            source="Nyheter"
+            dateTime={activity.dateTime}
+         >
+            <Typography className="wrap-break-word">{activity.title}</Typography>
+         </ActivityLink>
+      );
+   }
+   if (activity.type === "document") {
+      return (
+         <ActivityLink
+            to={href("/reportInfo/:reportId", { reportId: activity.id })}
+            icon={<FileText />}
+            title={activity.isNew ? "Nytt dokument" : "Dokument oppdatert"}
+            source="Aktuelle dokumenter"
+            dateTime={activity.dateTime}
+         >
+            <Typography className="wrap-break-word">{activity.title}</Typography>
+         </ActivityLink>
+      );
+   }
    const eventId = activity.eventId.toString();
    if (activity.type === "post") {
       return (
@@ -54,7 +82,8 @@ const ActivityItem = ({ activity }: { activity: Activity }) => {
             to={`${href("/event/:eventId", { eventId })}?messageId=${activity.id}`}
             icon={<AvatarUser className="size-10" user={activity.user} />}
             title={`${activity.user.name} skrev et innlegg`}
-            activity={activity}
+            source={activity.eventTitle}
+            dateTime={activity.dateTime}
          >
             <Typography className="line-clamp-3 whitespace-pre-line wrap-break-word">{activity.message}</Typography>
          </ActivityLink>
@@ -66,7 +95,8 @@ const ActivityItem = ({ activity }: { activity: Activity }) => {
             to={`${href("/event/:eventId/polls", { eventId })}?pollId=${activity.id}`}
             icon={<Vote />}
             title="Ny avstemning"
-            activity={activity}
+            source={activity.eventTitle}
+            dateTime={activity.dateTime}
          >
             <Typography className="wrap-break-word">{activity.name}</Typography>
          </ActivityLink>
@@ -77,7 +107,8 @@ const ActivityItem = ({ activity }: { activity: Activity }) => {
          to={href("/event/:eventId/images", { eventId })}
          icon={<Image />}
          title={activity.numberOfPhotos === 1 ? "1 nytt bilde" : `${activity.numberOfPhotos} nye bilder`}
-         activity={activity}
+         source={activity.eventTitle}
+         dateTime={activity.dateTime}
       >
          <div className="flex gap-2 pt-1">
             {activity.thumbnails.map((thumbnail) => (
@@ -94,18 +125,20 @@ type ActivityLinkProps = {
    to: string;
    icon: ReactNode;
    title: string;
-   activity: Activity;
+   /** Where it happened, like the title of the event */
+   source: string;
+   dateTime: string;
    children: ReactNode;
 };
 
-const ActivityLink = ({ to, icon, title, activity, children }: ActivityLinkProps) => {
+const ActivityLink = ({ to, icon, title, source, dateTime, children }: ActivityLinkProps) => {
    return (
       <Link to={to} className="flex gap-3 p-4 hover:bg-accent">
          <div className="size-10 shrink-0 flex items-center justify-center">{icon}</div>
          <div className="min-w-0 grow">
             <Typography className="font-medium">{title}</Typography>
             <Typography variant="mutedText" className="wrap-break-word">
-               {activity.eventTitle} · <ActivityTime dateTime={activity.dateTime} />
+               {source} · <ActivityTime dateTime={dateTime} />
             </Typography>
             {children}
          </div>

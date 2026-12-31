@@ -18,6 +18,8 @@ import {
 } from "db/schema";
 import { RoleName } from "~/utils/roleUtils";
 
+import { getRecentDocuments, getRecentNews } from "./report";
+
 /** Leaves out deleted events, and events only visible to their organizers and admins */
 const isVisibleTo = (userId: string) =>
    and(
@@ -196,12 +198,17 @@ const getRecentPhotos = async (userId: string, limit: number) => {
 
 export type Activity = Awaited<ReturnType<typeof getRecentActivity>>[number];
 
-/** Posts, polls and photos from all events the user can see, newest first */
+/** News, documents, and posts, polls and photos from all events the user can see, newest first */
 export const getRecentActivity = async (userId: string, limit = 20) => {
-   const [posts, polls, photos] = await Promise.all([
+   const activities = await Promise.all([
       getRecentPosts(userId, limit),
       getRecentPolls(userId, limit),
       getRecentPhotos(userId, limit),
+      getRecentNews(limit),
+      getRecentDocuments(limit),
    ]);
-   return [...posts, ...polls, ...photos].sort((a, b) => b.dateTime.localeCompare(a.dateTime)).slice(0, limit);
+   return activities
+      .flat()
+      .sort((a, b) => b.dateTime.localeCompare(a.dateTime))
+      .slice(0, limit);
 };

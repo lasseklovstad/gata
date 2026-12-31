@@ -9,6 +9,9 @@ import { Typography } from "~/components/ui/typography";
 
 import { NewsItem } from "./NewsItem";
 
+/** Lets the activity feed link to a news item on the page */
+export const getNewsItemId = (reportId: string) => `news-${reportId}`;
+
 type NewsProps = {
    reports: Pick<GataReport, "id" | "title" | "content" | "createdBy" | "lastModifiedDate">[];
    loggedInUser: User;
@@ -31,7 +34,7 @@ export const News = ({ reports, loggedInUser }: NewsProps) => {
          <ul aria-labelledby={newsTitleId}>
             {reports.map((report) => {
                return (
-                  <li key={report.id}>
+                  <li key={report.id} id={getNewsItemId(report.id)}>
                      <NewsItem report={report} loggedInUser={loggedInUser} />
                   </li>
                );

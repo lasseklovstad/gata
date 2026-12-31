@@ -77,7 +77,7 @@ export const HomePage = (page: Page) => {
    }
 
    function getNewsListItem(title: string) {
-      return page.getByRole("listitem").filter({ hasText: title });
+      return newsList.getByRole("listitem").filter({ hasText: title });
    }
 
    async function assertNewsHasContent(title: string, content: string) {

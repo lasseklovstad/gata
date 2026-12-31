@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "db/config.server";
-import { cloudinaryImage, messages, poll, role, userRoles } from "db/schema";
+import { cloudinaryImage, gataReport, messages, poll, role, userRoles } from "db/schema";
+import { ReportType } from "~/types/GataReport.type";
 import { RoleName } from "~/utils/roleUtils";
 
 import {
@@ -23,6 +24,7 @@ import {
    updateIsUserParticipating,
    updateIsUserUnsubscribed,
 } from "./gataEvent";
+import { deleteReport } from "./report";
 import { insertOrUpdateExternalUser, insertUser } from "./user";
 
 const today = "2026-06-15";
@@ -62,6 +64,14 @@ const uploadImages = async (eventId: number, cloudIds: string[], uploadedAt?: st
       eventId,
       cloudIds.map((cloudId) => ({ cloudId, cloudUrl: `/${cloudId}`, width: 1, height: 1, type, uploadedAt }))
    );
+};
+
+const createReport = async (type: ReportType, title: string, createdDate: string, lastModifiedDate = createdDate) => {
+   const [{ id }] = await db
+      .insert(gataReport)
+      .values({ type, title, createdDate, lastModifiedDate, lastModifiedBy: "kari" })
+      .returning();
+   return id;
 };
 
 const titles = (events: { title: string }[]) => events.map((event) => event.title);
@@ -182,6 +192,41 @@ describe("getRecentActivity", () => {
          { type: "post", eventId: trip, eventTitle: "Hyttetur", message: "Eldst" },
       ]);
       expect(await getRecentActivity(userId, 2)).toEqual(activity.slice(0, 2));
+   });
+
+   it("has news and documents among the events, without deleted ones", async () => {
+      const userId = await createUser("kari");
+      const eventId = await createEvent(userId, "Hyttetur");
+      await createReport(ReportType.NEWS, "Eldst nyhet", "2026-06-01 10:00:00");
+      await createPost(eventId, userId, "Hei", "2026-06-02 10:00:00");
+      await createReport(ReportType.DOCUMENT, "Vedtekter", "2026-06-03 10:00:00");
+      await createReport(ReportType.NEWS, "Nyest nyhet", "2026-06-04 10:00:00");
+      await deleteReport(await createReport(ReportType.NEWS, "Slettet", "2026-06-05 10:00:00"));
+      await deleteReport(await createReport(ReportType.DOCUMENT, "Slettet", "2026-06-05 10:00:00"));
+
+      const activity = await getRecentActivity(userId);
+      expect(activity).toMatchObject([
+         { type: "news", title: "Nyest nyhet" },
+         { type: "document", title: "Vedtekter" },
+         { type: "post", message: "Hei" },
+         { type: "news", title: "Eldst nyhet" },
+      ]);
+   });
+
+   it("moves a document up when it changes, but not news", async () => {
+      const userId = await createUser("kari");
+      await createReport(ReportType.NEWS, "Nyhet", "2026-06-01 10:00:00", "2026-06-09 10:00:00");
+      await createReport(ReportType.DOCUMENT, "Endret", "2026-01-01 10:00:00", "2026-06-03 10:00:00");
+      // 23:30 the same day, and 00:30 the next day in Norway
+      await createReport(ReportType.DOCUMENT, "Samme dag", "2026-06-04 10:00:00", "2026-06-04 21:30:00");
+      await createReport(ReportType.DOCUMENT, "Neste dag", "2026-06-04 10:00:00", "2026-06-04 22:30:00");
+
+      expect(await getRecentActivity(userId)).toMatchObject([
+         { title: "Neste dag", isNew: false },
+         { title: "Samme dag", isNew: true },
+         { title: "Endret", isNew: false, dateTime: "2026-06-03 10:00:00" },
+         { title: "Nyhet", dateTime: "2026-06-01 10:00:00" },
+      ]);
    });
 
    it("groups photos by event and day, without deleted ones", async () => {
