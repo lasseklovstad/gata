@@ -7,6 +7,8 @@ const schema = z.object({
    CONTINGENT_BANK: z.string(),
    MAKE_FIRST_USER_ADMIN: z.string().optional(),
    RESEND_API_KEY: z.string(),
+   // Where links in emails about events lead. Falls back to the address of the request.
+   APP_ORIGIN: z.string().url().optional(),
    PWA_PUBLIC_KEY: z.string(),
    PWA_PRIVATE_KEY: z.string(),
    IMAGE_DIR: z.string(),
@@ -19,6 +21,9 @@ const schema = z.object({
    AZURE_BLOB_NAME: z.string(),
    AZURE_BLOB_KEY: z.string(),
 });
+
+/** The Host header is chosen by the client, so in production the address comes from the configuration */
+export const getAppOrigin = (request: Request) => process.env.APP_ORIGIN ?? new URL(request.url).origin;
 
 type EnvSchema = z.infer<typeof schema>;
 

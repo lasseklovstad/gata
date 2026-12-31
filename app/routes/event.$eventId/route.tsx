@@ -22,6 +22,7 @@ import { PageLayout } from "~/components/PageLayout";
 import { TabNavLink } from "~/components/TabNavLink";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
+import { getAppOrigin } from "~/utils/env.server";
 import { transformCloudflare } from "~/utils/file.utils";
 import { isUserOrganizer } from "~/utils/gataEventUtils";
 import { badRequest } from "~/utils/responseUtils";
@@ -112,7 +113,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
          eventId,
          updateEventForm.data,
          shouldNotifyNewEvent,
-         new URL(request.url).origin
+         getAppOrigin(request)
       );
       return { ok: true };
    }

@@ -1,4 +1,5 @@
 import type { PushSubscription } from "web-push";
+import { z } from "zod";
 
 import { formatLongDate } from "~/utils/date.utils";
 import { escapeHtml } from "~/utils/emailUtils";
@@ -91,7 +92,10 @@ const notifyNewEvent = async (loggedInUser: User, event: NewEvent, origin: strin
 };
 
 const emailNewEvent = async (loggedInUser: User, { id, title, startDate, startTime }: NewEvent, origin: string) => {
-   const users = await getSubscribedUsersWithoutPush(loggedInUser.id);
+   // One invalid address could make Resend refuse the emails to everyone
+   const users = (await getSubscribedUsersWithoutPush(loggedInUser.id)).filter(
+      ({ email }) => z.string().email().safeParse(email).success
+   );
    const subject = `Nytt arrangement: ${title}`;
    const html = `
       <h1>${escapeHtml(title)}</h1>

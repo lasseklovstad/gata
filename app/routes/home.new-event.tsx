@@ -8,6 +8,8 @@ import { FormProvider } from "~/components/ui/form";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
 import { useDialog } from "~/utils/dialogUtils";
+import { getAppOrigin } from "~/utils/env.server";
+import { RoleName } from "~/utils/roleUtils";
 import { transformErrorResponse } from "~/utils/validateUtils";
 
 import type { Route } from "./+types/home.new-event";
@@ -15,12 +17,12 @@ import { EventForm } from "./event.$eventId/EventForm";
 import { eventSchema } from "../utils/schemas/eventSchema";
 
 export const action = async ({ request }: Route.ActionArgs) => {
-   const loggedInUser = await getRequiredUser(request);
+   const loggedInUser = await getRequiredUser(request, [RoleName.Member]);
    const event = eventSchema.safeParse(await request.formData());
    if (!event.success) {
       return transformErrorResponse(event.error);
    }
-   const eventId = await createEventAndNotify(loggedInUser, event.data, new URL(request.url).origin);
+   const eventId = await createEventAndNotify(loggedInUser, event.data, getAppOrigin(request));
    return redirect(`/event/${eventId}`);
 };
 

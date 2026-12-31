@@ -209,7 +209,8 @@ export const getSubscribedUsers = async () => {
 /** Members who want email, and don't have push notifications on any device */
 export const getSubscribedUsersWithoutPush = async (notIncludedUser: string) => {
    return await db
-      .select({ email: externalUser.email })
+      // A user can have the same role twice
+      .selectDistinct({ email: externalUser.email })
       .from(user)
       .innerJoin(externalUser, eq(externalUser.id, user.primaryExternalUserId))
       .innerJoin(userRoles, eq(userRoles.usersId, user.id))

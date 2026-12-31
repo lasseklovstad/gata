@@ -11,6 +11,7 @@ destination = "/data"
 
 [env]
 DEFAULT_CONTINGENT_SIZE= "600"
+APP_ORIGIN = "https://gataersamla.no"
 
 [[services]]
 internal_port = 3000

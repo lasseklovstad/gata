@@ -1,11 +1,13 @@
 import { createECDH, randomBytes } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import webpush from "web-push";
 
 import { db } from "db/config.server";
+import { role, userRoles } from "db/schema";
 import { action as eventAction } from "~/routes/event.$eventId/route";
 import { action as newEventAction } from "~/routes/home.new-event";
 import { sessionStorage } from "~/utils/auth.server";
@@ -24,6 +26,9 @@ let pushed: string[] = [];
 const server = setupServer(
    http.post<never, Email[]>(BATCH_URL, async ({ request }) => {
       const batch = await request.json();
+      if (batch.some(({ to }) => !to.includes("@"))) {
+         return HttpResponse.json({ name: "validation_error" }, { status: 422 });
+      }
       emails.push(...batch);
       return HttpResponse.json({ data: batch.map(() => ({ id: crypto.randomUUID() })) });
    }),
@@ -63,6 +68,7 @@ const addUser = async (name: string, { wantsEmail = true, hasPush = false, roleN
          keys: { p256dh, auth: randomBytes(16).toString("base64url") },
       });
    }
+   return userId;
 };
 
 const addMember = (name: string, options?: UserOptions) => addUser(name, { ...options, roleName: RoleName.Member });
@@ -163,14 +169,47 @@ describe("email about a new event", () => {
       expect(emails).toHaveLength(1);
    });
 
-   it("goes to a member whose only push subscription has expired", async () => {
-      server.use(http.post("https://push.example.com/:name", () => new HttpResponse(null, { status: 410 })));
+   it.each([404, 410])("goes to a member whose only push subscription is gone (%i)", async (status) => {
+      server.use(http.post("https://push.example.com/:name", () => new HttpResponse(null, { status })));
       await addMember("kari");
       await addMember("ola", { hasPush: true });
 
       await createEvent();
 
       expect(getRecipients()).toEqual(["ola@example.com"]);
+   });
+
+   it("goes once to a member who has the role twice", async () => {
+      await addMember("kari");
+      const ola = await addMember("ola");
+      const [{ id: roleId }] = await db.select().from(role).where(eq(role.roleName, RoleName.Member));
+      await db.insert(userRoles).values({ usersId: ola, roleId });
+
+      await createEvent();
+
+      expect(getRecipients()).toEqual(["ola@example.com"]);
+   });
+
+   it("reaches the others when a member has an invalid address", async () => {
+      await addMember("kari");
+      await addMember("ola");
+      await addMember("per");
+      await insertOrUpdateExternalUser({ id: "per", email: "", name: "per", photo: undefined });
+
+      await createEvent();
+
+      expect(getRecipients()).toEqual(["ola@example.com"]);
+   });
+
+   it("links to the configured address, whatever the request says", async () => {
+      vi.stubEnv("APP_ORIGIN", "https://gataersamla.no");
+      await addMember("kari");
+      await addMember("ola");
+
+      const { id } = await createEvent();
+      vi.stubEnv("APP_ORIGIN", undefined);
+
+      expect(emails[0].html).toContain(`href="https://gataersamla.no/event/${id}"`);
    });
 
    it("doesn't stop the event from being created when it fails", async () => {
@@ -180,4 +219,13 @@ describe("email about a new event", () => {
 
       expect(await createEvent()).toMatchObject({ title: "Hyttetur", visibility: "everyone" });
    });
+});
+
+it("refuses to create an event for a user who isn't a member", async () => {
+   await addUser("kari");
+   const request = await createRequest("/home/new-event", "POST", hyttetur);
+   await expect(newEventAction({ request, params: {} } as Parameters<typeof newEventAction>[0])).rejects.toMatchObject({
+      status: 403,
+   });
+   expect(await db.query.gataEvent.findMany()).toEqual([]);
 });

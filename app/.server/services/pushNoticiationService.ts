@@ -10,6 +10,7 @@ export const sendPushNotification = async (
       subscriptions.map((subscription) =>
          webpush
             .sendNotification(subscription, JSON.stringify(notification), {
+               timeout: 10_000,
                headers: { "Content-Type": "application/json" },
                vapidDetails: {
                   privateKey: process.env.PWA_PRIVATE_KEY,
@@ -19,7 +20,7 @@ export const sendPushNotification = async (
             })
             .catch(async (error) => {
                console.log(error);
-               if (error instanceof WebPushError && error.statusCode === 410) {
+               if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
                   await deletePushSubscription(error.endpoint);
                }
             })
