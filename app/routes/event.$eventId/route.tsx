@@ -137,10 +137,7 @@ export default function EventPage({
 }: Route.ComponentProps) {
    const descriptionTitleId = useId();
    const organizers = users.filter((user) => event.organizers.find((organizer) => organizer.userId === user.id));
-   const coverBackgroundImage =
-      coverImage && !coverImage.type?.startsWith("video")
-         ? `url(${transformCloudflare(coverImage.cloudUrl, 1600)})`
-         : null;
+   const coverBackgroundImage = coverImage ? `url(${transformCloudflare(coverImage.cloudUrl, 1600)})` : null;
 
    const isOrganizer = isUserOrganizer(event, loggedInUser);
 
@@ -163,11 +160,18 @@ export default function EventPage({
                />
             )}
 
-            <div className="relative z-10 flex min-h-56 items-start justify-between p-4 text-white md:min-h-72 md:p-6">
-               <Typography variant="h1" className="text-white drop-shadow-xs">
-                  {event.title}
-               </Typography>
-               {isOrganizer ? <EventMenu event={event} numberOfImages={numberOfImages} /> : null}
+            <div className="relative z-10 flex min-h-56 flex-col justify-between gap-4 p-4 text-white md:min-h-72 md:p-6">
+               <div className="flex items-start justify-between">
+                  <Typography variant="h1" className="text-white drop-shadow-xs">
+                     {event.title}
+                  </Typography>
+                  {isOrganizer ? <EventMenu event={event} numberOfImages={numberOfImages} /> : null}
+               </div>
+               {coverImage ? null : (
+                  <Typography variant="mutedText" className="text-white/80">
+                     Bildet med flest ❤️ under Media blir forsidebilde
+                  </Typography>
+               )}
             </div>
          </section>
 

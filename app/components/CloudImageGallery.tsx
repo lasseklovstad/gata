@@ -46,8 +46,7 @@ export const CloudImageGallery = ({ cloudImages, eventId, loggedInUserId }: Prop
                }}
                onClose={() => setSelectedIndex(-1)}
                showNextAndPreviousButtons={cloudImages.length > 1}
-               eventId={eventId}
-               loggedInUserId={loggedInUserId}
+               editReactions={{ eventId, loggedInUserId }}
             />
          ) : null}
       </>

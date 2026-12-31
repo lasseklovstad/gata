@@ -17,6 +17,7 @@ import {
    pollOption,
    pollVote,
 } from "db/schema";
+import { getIsVideo } from "~/utils/file.utils";
 
 import type { User } from "./user";
 
@@ -160,6 +161,10 @@ export const getEventCloudinaryImages = async (eventId: number) => {
       .orderBy(desc(sql`${eventCloudinaryImages}.rowid`))
       .where(and(eq(eventCloudinaryImages.eventId, eventId), eq(cloudinaryImage.isDeleted, false)));
 
+   return await addLikes(cloudImages);
+};
+
+export const addLikes = async <T extends { cloudId: string }>(cloudImages: T[]) => {
    if (cloudImages.length === 0) {
       return [];
    }
@@ -179,7 +184,7 @@ export const getEventCloudinaryImages = async (eventId: number) => {
 };
 
 export const getEventCoverImageByHearts = async (eventId: number) => {
-   const cloudImages = await getEventCloudinaryImages(eventId);
+   const cloudImages = (await getEventCloudinaryImages(eventId)).filter((image) => !getIsVideo(image));
 
    // We only consider explicit heart reactions when picking the event cover image.
    const withHeartCount = cloudImages.map((image) => ({

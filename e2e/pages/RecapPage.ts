@@ -5,6 +5,9 @@ export const RecapPage = (page: Page) => {
    const listEvents = page.getByRole("list", { name: "Arrangementer", exact: true });
    const listMembers = page.getByRole("list", { name: "Mest aktive medlemmer" });
 
+   const listPhotos = page.getByRole("list", { name: "Mest likte bilder" });
+   const fullscreen = page.getByRole("dialog");
+
    const getMainHeading = (year: number) => page.getByRole("heading", { name: `Gata ${year}`, exact: true });
 
    const chooseYear = async (year: number) => {
@@ -14,5 +17,5 @@ export const RecapPage = (page: Page) => {
          .click();
    };
 
-   return { linkFromHome, listEvents, listMembers, getMainHeading, chooseYear };
+   return { linkFromHome, listEvents, listMembers, listPhotos, fullscreen, getMainHeading, chooseYear };
 };
