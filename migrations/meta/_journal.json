@@ -176,6 +176,13 @@
       "when": 1798742071540,
       "tag": "0024_yearly_recap",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798747252148,
+      "tag": "0025_reminders",
+      "breakpoints": true
     }
   ]
 }

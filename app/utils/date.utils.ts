@@ -7,6 +7,11 @@ const norwegianDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Oslo"
 /** @returns the date in Norway as yyyy-MM-dd. The server runs in UTC, where the day starts later. */
 export const getDateInNorway = (date: Date) => norwegianDate.format(date);
 
+const norwegianHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", hour: "2-digit", hourCycle: "h23" });
+
+/** @returns the hour in Norway, from 0 to 23 */
+export const getHourInNorway = (date: Date) => Number(norwegianHour.format(date));
+
 const norwegianDateTime = new Intl.DateTimeFormat("en-GB", {
    timeZone: "Europe/Oslo",
    day: "2-digit",

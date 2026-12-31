@@ -3,12 +3,17 @@ import * as Sentry from "@sentry/react-router";
 import { renderToPipeableStream } from "react-dom/server";
 import { isRouteErrorResponse, ServerRouter, type HandleErrorFunction, type ServerRouterProps } from "react-router";
 
+import { startReminderSchedule } from "./.server/services/reminderSchedule";
 import { getEnv, init } from "./utils/env.server";
 import { ServerThemeContext } from "./utils/theme";
 import { getTheme } from "./utils/theme.server";
 
 init();
 global.ENV = getEnv();
+
+if (process.env.SEND_REMINDERS === "true") {
+   startReminderSchedule();
+}
 
 type HandleRequestArgs = Parameters<ReturnType<typeof Sentry.createSentryHandleRequest>>;
 

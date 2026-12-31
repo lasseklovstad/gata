@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { blob, customType, integer, numeric, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, customType, index, integer, numeric, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import type { RoleName } from "~/utils/roleUtils";
 
@@ -321,6 +321,30 @@ export const eventParticipants = sqliteTable(
       unsubscribed: integer("unsubscribed", { mode: "boolean" }).notNull().default(false),
    },
    (table) => ({ pk: primaryKey({ columns: [table.eventId, table.userId] }) })
+);
+
+/** The days the reminders were sent, so a restart doesn't send them again */
+export const reminderRun = sqliteTable("reminder_run", {
+   date: text("date").primaryKey(), // yyyy-MM-dd
+});
+
+/** Every reminder sent to a member, used to limit how many they get about the same event or poll */
+export const reminder = sqliteTable(
+   "reminder",
+   {
+      id: integer("id").primaryKey(),
+      userId: text("user_id")
+         .notNull()
+         .references(() => user.id, { onDelete: "cascade" }),
+      type: text("type", { enum: ["answer", "vote", "tomorrow"] }).notNull(),
+      eventId: integer("event_id")
+         .notNull()
+         .references(() => gataEvent.id, { onDelete: "cascade" }),
+      // Only for the type "vote"
+      pollId: integer("poll_id").references(() => poll.id, { onDelete: "cascade" }),
+      sentDate: text("sent_date").notNull(), // yyyy-MM-dd
+   },
+   (table) => [index("reminder_user_event_idx").on(table.userId, table.eventId)]
 );
 
 export const eventMessages = sqliteTable(

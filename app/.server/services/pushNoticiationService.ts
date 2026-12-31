@@ -4,13 +4,16 @@ import { deletePushSubscription } from "../db/pushSubscriptions";
 
 export const sendPushNotification = async (
    subscriptions: PushSubscription[],
-   notification: NotificationOptions & { title?: string }
+   notification: NotificationOptions & { title?: string },
+   /** How long the push service keeps trying if the device is offline. The default is four weeks. */
+   timeToLiveSeconds?: number
 ) => {
    await Promise.all(
       subscriptions.map((subscription) =>
          webpush
             .sendNotification(subscription, JSON.stringify(notification), {
                timeout: 10_000,
+               TTL: timeToLiveSeconds,
                headers: { "Content-Type": "application/json" },
                vapidDetails: {
                   privateKey: process.env.PWA_PRIVATE_KEY,
