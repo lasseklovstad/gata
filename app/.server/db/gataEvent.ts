@@ -97,9 +97,13 @@ export const getEventPolls = async (eventId: number, loggedInUser: User) => {
    }));
 };
 
-export const getIsPollActive = async (pollId: number) => {
-   const result = await db.query.poll.findFirst({ where: eq(poll.id, pollId), columns: { isActive: true } });
-   return !!result?.isActive;
+/** The poll with its options, or undefined if the event has no such poll */
+export const getEventPoll = async (eventId: number, pollId: number) => {
+   const result = await db.query.eventPolls.findFirst({
+      where: and(eq(eventPolls.eventId, eventId), eq(eventPolls.pollId, pollId)),
+      with: { poll: { with: { pollOptions: true } } },
+   });
+   return result?.poll;
 };
 
 type InsertPollVote = {

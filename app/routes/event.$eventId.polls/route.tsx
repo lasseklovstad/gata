@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { addPollVoteAndNotify, createNewPoll, updatePollAndNotify } from "~/.server/data-layer/eventPoll";
-import { deletePoll, getEvent, getEventPolls, getIsPollActive, insertPollOptions } from "~/.server/db/gataEvent";
+import { deletePoll, getEvent, getEventPoll, getEventPolls, insertPollOptions } from "~/.server/db/gataEvent";
 import { getUsers } from "~/.server/db/user";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
@@ -35,6 +35,15 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
    return { event, polls: filteredPolls, loggedInUser, users };
 };
 
+/** The poll id comes from the form, so check that the poll belongs to the event in the url */
+const getRequiredEventPoll = async (eventId: number, pollId: number) => {
+   const poll = await getEventPoll(eventId, pollId);
+   if (!poll) {
+      throw badRequest("Fant ikke avstemningen i dette arrangementet");
+   }
+   return poll;
+};
+
 export const action = async ({ request, params }: Route.ActionArgs) => {
    const eventId = z.coerce.number().parse(params.eventId);
    const loggedInUser = await getRequiredUser(request);
@@ -45,9 +54,16 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
 
    if (intent === "pollVote") {
       const pollVoteForm = pollVoteSchema.parse(formdata);
-      const isPollActive = await getIsPollActive(pollVoteForm.pollId);
-      if (!isPollActive) {
+      const poll = await getRequiredEventPoll(eventId, pollVoteForm.pollId);
+      if (!poll.isActive) {
          throw badRequest("Avstemning er ikke aktiv lenger");
+      }
+      if (!poll.canSelectMultiple && pollVoteForm.options.length > 1) {
+         throw badRequest("Du kan bare velge ett alternativ");
+      }
+      const pollOptionIds = poll.pollOptions.map((option) => option.id);
+      if (!pollVoteForm.options.every((optionId) => pollOptionIds.includes(optionId))) {
+         throw badRequest("Alternativet finnes ikke i avstemningen");
       }
       await addPollVoteAndNotify(loggedInUser, eventId, pollVoteForm);
       startEmit();
@@ -60,9 +76,12 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
          return transformErrorResponse(formParsed.error);
       }
       const { pollId, dateOption, textOption, type } = formParsed.data;
-      const isPollActive = await getIsPollActive(pollId);
-      if (!isPollActive) {
+      const poll = await getRequiredEventPoll(eventId, pollId);
+      if (!poll.isActive) {
          throw badRequest("Avstemning er ikke aktiv lenger");
+      }
+      if (!poll.canAddSuggestions && !isUserOrganizer(await getEvent(eventId), loggedInUser)) {
+         throw badRequest("Du har ikke tilgang til å legge til alternativer");
       }
       await insertPollOptions(pollId, type === "date" ? dateOption : textOption);
       startEmit();
@@ -79,6 +98,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       if (!updatePollForm.success) {
          return transformErrorResponse(updatePollForm.error);
       }
+      await getRequiredEventPoll(eventId, updatePollForm.data.pollId);
       await updatePollAndNotify(loggedInUser, eventId, updatePollForm.data);
       startEmit();
       return { ok: true };
@@ -86,6 +106,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
 
    if (intent === "deletePoll") {
       const { pollId } = pollDeleteSchema.parse(formdata);
+      await getRequiredEventPoll(eventId, pollId);
       await deletePoll(pollId);
       startEmit();
       return { ok: true };
