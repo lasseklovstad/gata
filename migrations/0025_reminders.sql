@@ -14,3 +14,5 @@ CREATE INDEX `reminder_user_event_idx` ON `reminder` (`user_id`,`event_id`);--> 
 CREATE TABLE `reminder_run` (
 	`date` text PRIMARY KEY NOT NULL
 );
+--> statement-breakpoint
+ALTER TABLE `gata_event` ADD `created_at` text;

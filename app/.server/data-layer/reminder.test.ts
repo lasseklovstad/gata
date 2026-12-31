@@ -240,36 +240,51 @@ describe("events", () => {
       expect(pushes).toEqual([{ to: "kari", body: "⏰ I morgen kl. 18:00: Hyttetur", url: `/event/${eventId}` }]);
    });
 
-   it("reminds members who haven't answered 7 and 2 days before", async () => {
+   it("reminds members who haven't answered 7 and 14 days after it was created, and 14 days before", async () => {
       const kari = await createUser("kari");
       const ola = await createUser("ola");
       await createUser("per");
-      const eventId = await createEvent(kari, { startDate: "2026-06-20" });
+      const eventId = await createEvent(kari, { createdAt: noon("2026-06-01"), startDate: "2026-07-20" });
       await updateIsUserParticipating(eventId, kari, true, null);
       await updateIsUserParticipating(eventId, ola, false, null);
 
-      expect(await sendOnDays("2026-06-01", 25)).toEqual({
-         "2026-06-13": ["per"],
-         "2026-06-18": ["per"],
-         "2026-06-19": ["kari"],
+      expect(await sendOnDays("2026-06-01", 55)).toEqual({
+         "2026-06-08": ["per"],
+         "2026-06-15": ["per"],
+         "2026-07-06": ["per"],
+         "2026-07-19": ["kari"],
       });
    });
 
-   it("says how long it is until the event when asking for an answer", async () => {
-      const eventId = await createEvent(await createUser("kari"), { startDate: "2026-06-22" });
-
-      await sendDailyReminders(noon("2026-06-15"));
-      expect(pushes).toEqual([
-         { to: "kari", body: "⏰ Om 7 dager: Hyttetur. Si i fra om du kommer 🎉", url: `/event/${eventId}` },
-      ]);
+   it("only asks for an answer 14 days before when it's unknown when the event was created", async () => {
+      await createEvent(await createUser("kari"), { createdAt: null, startDate: "2026-07-20" });
+      expect(await sendOnDays("2026-06-01", 55)).toEqual({ "2026-07-06": ["kari"] });
    });
 
-   it("asks for an answer at most twice when the event is moved", async () => {
-      const eventId = await createEvent(await createUser("kari"), { startDate: "2026-06-20" });
-      expect(Object.keys(await sendOnDays("2026-06-12", 7))).toHaveLength(2);
+   it("doesn't ask for an answer when the event is over", async () => {
+      await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate: "2026-06-10" });
+      expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-08": ["kari"] });
+   });
 
-      await updateEvent(eventId, { startDate: "2026-07-20" });
-      expect(await sendOnDays("2026-07-01", 25)).toEqual({});
+   it.each([
+      ["with a date", "2026-06-29", "⏰ Om 14 dager: Hyttetur. Si i fra om du kommer 🎉"],
+      ["without a date", undefined, "⏰ Du har ikke svart på arrangement Hyttetur. Si i fra om du kommer 🎉"],
+   ])("asks for an answer once a day to an event %s", async (_, startDate, body) => {
+      const eventId = await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate });
+
+      await sendDailyReminders(noon("2026-06-15"));
+      expect(pushes).toEqual([{ to: "kari", body, url: `/event/${eventId}` }]);
+   });
+
+   it("asks for an answer at most three times when the event is moved", async () => {
+      const eventId = await createEvent(await createUser("kari"), {
+         createdAt: noon("2026-06-01"),
+         startDate: "2026-07-20",
+      });
+      expect(Object.keys(await sendOnDays("2026-06-01", 40))).toHaveLength(3);
+
+      await updateEvent(eventId, { startDate: "2026-08-20" });
+      expect(await sendOnDays("2026-07-11", 45)).toEqual({});
    });
 
    it("reminds participants again when the event is moved", async () => {
@@ -350,7 +365,7 @@ describe("who gets reminders", () => {
    /** Everyone gets all three kinds of reminders on 2026-06-15, if they are allowed to */
    const createEverything = async (createdBy: string, userIds: string[], values: Parameters<typeof createEvent>[1]) => {
       const tomorrow = await createEvent(createdBy, { startDate: "2026-06-16", ...values });
-      const unanswered = await createEvent(createdBy, { startDate: "2026-06-17", ...values });
+      const unanswered = await createEvent(createdBy, { startDate: "2026-06-29", ...values });
       const withPoll = await createEvent(createdBy, values);
       await createPoll(withPoll, noon("2026-06-01"));
       for (const userId of userIds) {

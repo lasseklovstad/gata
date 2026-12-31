@@ -19,11 +19,12 @@ const createNotification = (reminder: DueReminder, today: string) => {
          const time = reminder.startTime ? ` kl. ${reminder.startTime}` : "";
          return { body: `⏰ I morgen${time}: ${eventTitle}`, url: `/event/${eventId}` };
       }
-      case "answer":
-         return {
-            body: `⏰ ${formatCountdown(reminder.startDate, today)}: ${eventTitle}. Si i fra om du kommer 🎉`,
-            url: `/event/${eventId}`,
-         };
+      case "answer": {
+         const intro = reminder.startDate
+            ? `${formatCountdown(reminder.startDate, today)}: ${eventTitle}`
+            : `Du har ikke svart på arrangement ${eventTitle}`;
+         return { body: `⏰ ${intro}. Si i fra om du kommer 🎉`, url: `/event/${eventId}` };
+      }
       case "vote":
          return {
             body: `⏰ Du har ikke stemt i avstemningen ${reminder.pollName} i arrangement ${eventTitle}`,

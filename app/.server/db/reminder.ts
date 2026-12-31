@@ -17,11 +17,14 @@ import {
 
 import { isVisibleTo } from "./eventOverview";
 
-const ANSWER_DAYS_BEFORE_EVENT = [7, 2];
+const ANSWER_DAYS_AFTER_EVENT_CREATED = [7, 14];
+const ANSWER_DAYS_BEFORE_EVENT = 14;
+/** For the same event. Only matters if the date is changed. */
+const MAX_ANSWER_REMINDERS = 3;
 const VOTE_DAYS_AFTER_POLL_CREATED = 2;
 const VOTE_DAYS_BETWEEN_REMINDERS = 5;
-/** For the same event or poll. Only matters for events if the date is changed. */
-const MAX_REMINDERS = 2;
+/** For the same poll */
+const MAX_VOTE_REMINDERS = 2;
 
 const toDateString = (date: Date) => formatISO(date, { representation: "date" });
 const daysAfter = (date: string, days: number) => toDateString(addDays(parseISO(date), days));
@@ -47,7 +50,7 @@ const eventColumns = {
    userId: user.id,
    eventId: gataEvent.id,
    eventTitle: gataEvent.title,
-   startDate: sql<string>`${gataEvent.startDate}`,
+   startDate: gataEvent.startDate,
 };
 
 const findAnswerReminders = (today: string) => {
@@ -64,12 +67,18 @@ const findAnswerReminders = (today: string) => {
       .where(
          and(
             canBeReminded(),
-            inArray(
-               gataEvent.startDate,
-               ANSWER_DAYS_BEFORE_EVENT.map((days) => daysAfter(today, days))
+            or(
+               and(
+                  inArray(
+                     sql`date_in_norway(${gataEvent.createdAt})`,
+                     ANSWER_DAYS_AFTER_EVENT_CREATED.map((days) => daysBefore(today, days))
+                  ),
+                  or(isNull(gataEvent.startDate), gte(gataEvent.startDate, today))
+               ),
+               eq(gataEvent.startDate, daysAfter(today, ANSWER_DAYS_BEFORE_EVENT))
             ),
             isNull(eventParticipants.isParticipating),
-            lt(sql`${numberOfReminders}`, MAX_REMINDERS)
+            lt(sql`${numberOfReminders}`, MAX_ANSWER_REMINDERS)
          )
       )
       .all()
@@ -127,7 +136,7 @@ const findVoteReminders = (today: string) => {
                   .from(pollVote)
                   .where(and(eq(pollVote.pollId, poll.id), eq(pollVote.userId, user.id)))
             ),
-            lt(sql`${voteReminders}`, MAX_REMINDERS),
+            lt(sql`${voteReminders}`, MAX_VOTE_REMINDERS),
             notExists(
                db
                   .select({ id: reminder.id })

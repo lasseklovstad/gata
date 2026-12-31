@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4b807d00-de27-4f56-a744-a8def34431ab",
+  "id": "da8f9407-7bd5-4a4e-a856-577ca94a5b36",
   "prevId": "02fef098-5216-4f08-b1d1-1697706acc12",
   "tables": {
     "cloudinary_image": {
@@ -559,6 +559,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},

@@ -193,6 +193,8 @@ export const gataEvent = sqliteTable("gata_event", {
       .notNull(),
    zipUrl: text("zip_url"),
    isDeleted: integer("is_deleted", { mode: "boolean" }).default(false).notNull(),
+   // Missing on events from before the column was added, see poll.createdAt
+   createdAt: timestamp("created_at").$defaultFn(() => new Date()),
 });
 
 /** The recap is worked out from the events of the year. This only has the years members have been notified about. */
