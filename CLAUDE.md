@@ -22,13 +22,14 @@ cd ../gata-<name> && pnpm install --frozen-lockfile
 
 # Letting the user test the app
 
-- Serve the production build, with emails caught in `e2e-mailbox.jsonl` instead of sent:
-  `pnpm build && NODE_ENV=production node --env-file=.env --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs`
-- Login only works over HTTPS or on localhost, because the cookies are `Secure`. To test from another device, use `tailscale serve --bg --https=8443 <port>`, not the plain IP. Check `tailscale serve status` first, and pick another HTTPS port if 8443 is taken. It can't be the app's own port. Never use `tailscale funnel`, which is public.
+- Serve the production build on the Tailscale IP, with emails caught in `e2e-mailbox.jsonl` instead of sent:
+  `pnpm build && TAILNET_IP=$(tailscale ip -4) PORT=<port> NODE_ENV=production node --env-file=.env --import ./e2e/tailnet.mjs --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs`
+- The URL is `http://<tailscale ip>:<port>`. Only devices on the tailnet can open it, and Tailscale encrypts the traffic. Pick a port that is free.
+- `e2e/tailnet.mjs` is needed: without it, login fails because the cookies are `Secure`, and the app is open to every network the machine is on.
+- Installing the app and push notifications need HTTPS, so they can't be tested this way. Never use `tailscale funnel`, which is public.
 - Always run `pnpm db:test-users` before handing over. It gives `admin@gataersamla.no` and `medlem@gataersamla.no` the password `gata`, and creates them if they are missing. Run it again after e2e, which sets the longer passwords from `.env`.
 - Give the user the URL and these logins.
-- `serve config denied` means it needs root: ask the user to run the command with `sudo`.
-- When the user is done: stop the server and run `tailscale serve --https=8443 off`.
+- When the user is done: stop the server.
 
 # Writing tests
 
