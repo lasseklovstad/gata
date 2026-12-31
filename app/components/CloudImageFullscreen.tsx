@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { CloudinaryImage } from "db/schema";
 import { Button } from "~/components/ui/button";
@@ -8,6 +8,7 @@ import { Likes } from "~/routes/event.$eventId._index/Likes";
 import { cn } from "~/utils";
 import { useDialog } from "~/utils/dialogUtils";
 import { getIsVideo, getMediaSizeProps, transformCloudflare } from "~/utils/file.utils";
+import { useSwipe } from "~/utils/useSwipe";
 
 import { Typography } from "./ui/typography";
 
@@ -35,6 +36,33 @@ export const CloudImageFullscreen = ({
    const dialog = useDialog({ defaultOpen: true });
    const [loadedCloudId, setLoadedCloudId] = useState<string | null>(null);
    const [failedCloudId, setFailedCloudId] = useState<string | null>(null);
+   const [slideInFrom, setSlideInFrom] = useState<"left" | "right" | null>(null);
+   const { offset, swipeHandlers } = useSwipe({
+      enabled: showNextAndPreviousButtons,
+      onSwipeLeft: () => {
+         setSlideInFrom("right");
+         onNext();
+      },
+      onSwipeRight: () => {
+         setSlideInFrom("left");
+         onPrevious();
+      },
+   });
+   const showNext = () => {
+      setSlideInFrom(null);
+      onNext();
+   };
+   const showPrevious = () => {
+      setSlideInFrom(null);
+      onPrevious();
+   };
+   useEffect(() => {
+      // A video that had focus is gone when the next image shows, and the arrow keys only work inside the dialog
+      if (document.activeElement === document.body) {
+         dialog.dialogRef.current?.focus();
+      }
+   }, [cloudImage.cloudId]);
+
    const size = getMediaSizeProps({ width, height });
    const isLoaded = getIsVideo(cloudImage) || loadedCloudId === cloudImage.cloudId;
    const isFailed = failedCloudId === cloudImage.cloudId;
@@ -43,14 +71,17 @@ export const CloudImageFullscreen = ({
       <>
          <dialog
             ref={dialog.dialogRef}
-            className="backdrop:bg-black/80 w-full h-screen flex justify-center items-center fixed top-0 left-0 m-0 p-0 max-w-full max-h-screen bg-black"
+            tabIndex={-1}
+            data-fullscreen-image
+            className="outline-none backdrop:bg-black/80 w-full h-screen flex justify-center items-center fixed top-0 left-0 m-0 p-0 max-w-full max-h-screen overflow-hidden bg-black"
             onClose={onClose}
+            {...swipeHandlers}
             onKeyDown={(e) => {
                if (e.key === "ArrowRight") {
-                  onNext();
+                  showNext();
                }
                if (e.key === "ArrowLeft") {
-                  onPrevious();
+                  showPrevious();
                }
             }}
          >
@@ -68,7 +99,7 @@ export const CloudImageFullscreen = ({
                <>
                   <Button
                      type="button"
-                     onClick={onPrevious}
+                     onClick={showPrevious}
                      size="icon"
                      variant="link"
                      className="m-1 fixed left-0 bottom-[45%] z-50"
@@ -78,7 +109,7 @@ export const CloudImageFullscreen = ({
                   </Button>
                   <Button
                      type="button"
-                     onClick={onNext}
+                     onClick={showNext}
                      size="icon"
                      variant="link"
                      className="m-1 fixed bottom-[45%] right-0 z-50"
@@ -98,34 +129,52 @@ export const CloudImageFullscreen = ({
             >
                <Loader2 className="animate-spin size-12" />
             </Typography>
-            {getIsVideo(cloudImage) ? (
-               <video
-                  className={cn("max-h-screen object-contain max-w-full", isLoaded ? "opacity-100" : "opacity-30")}
-                  controls
-                  style={size}
-                  loop
-                  preload="metadata"
-                  playsInline
-               >
-                  <source src={cloudUrl + "#t=0.001"} type="video/mp4"></source>
-                  <track default kind="captions" />
-               </video>
-            ) : isFailed ? (
-               <Typography role="alert" className="text-white">
-                  Kunne ikke vise bildet
-               </Typography>
-            ) : (
-               <img
-                  loading="eager"
-                  className={cn("max-h-screen max-w-full object-contain", isLoaded ? "opacity-100" : "opacity-30")}
-                  fetchPriority="high"
-                  src={transformCloudflare(cloudUrl, 2000)}
-                  alt=""
-                  {...size}
-                  onLoad={() => setLoadedCloudId(cloudImage.cloudId)}
-                  onError={() => setFailedCloudId(cloudImage.cloudId)}
-               />
-            )}
+            {/* The key makes the video element load the next video */}
+            <div
+               key={cloudImage.cloudId}
+               className={cn(
+                  "flex size-full items-center justify-center",
+                  offset === 0 && "motion-safe:transition-transform",
+                  slideInFrom === "right" && "motion-safe:animate-in slide-in-from-right",
+                  slideInFrom === "left" && "motion-safe:animate-in slide-in-from-left"
+               )}
+               style={{ transform: `translateX(${offset}px)` }}
+            >
+               {getIsVideo(cloudImage) ? (
+                  <video
+                     className={cn("max-h-screen object-contain max-w-full", isLoaded ? "opacity-100" : "opacity-30")}
+                     controls
+                     style={size}
+                     loop
+                     preload="metadata"
+                     playsInline
+                  >
+                     <source src={cloudUrl + "#t=0.001"} type="video/mp4"></source>
+                     <track default kind="captions" />
+                  </video>
+               ) : (
+                  // Stays when it fails, since a swipe that started on it only ends if it's still there
+                  <img
+                     loading="eager"
+                     className={cn(
+                        "max-h-screen max-w-full object-contain",
+                        isLoaded ? "opacity-100" : "opacity-30",
+                        isFailed && "hidden"
+                     )}
+                     fetchPriority="high"
+                     src={transformCloudflare(cloudUrl, 2000)}
+                     alt=""
+                     {...size}
+                     onLoad={() => setLoadedCloudId(cloudImage.cloudId)}
+                     onError={() => setFailedCloudId(cloudImage.cloudId)}
+                  />
+               )}
+               {isFailed ? (
+                  <Typography role="alert" className="text-white">
+                     Kunne ikke vise bildet
+                  </Typography>
+               ) : null}
+            </div>
             <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/40 px-4 py-2 text-white flex flex-col items-center gap-2">
                <Likes likes={cloudImage.likes} size="normal" />
                {editReactions ? (

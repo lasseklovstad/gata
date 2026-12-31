@@ -238,3 +238,16 @@
 .ptr--ptr :is(.ptr--text, .ptr--icon) {
   color: hsl(var(--muted-foreground));
 }
+
+/* The page's own bounce at the top competes with pull to refresh, which is only in the installed app */
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* Swiping between images shouldn't scroll the page behind, or go back in the browser's history */
+html:has(dialog[data-fullscreen-image][open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
