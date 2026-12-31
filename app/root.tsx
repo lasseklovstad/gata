@@ -7,7 +7,6 @@ import path from "path";
 import { createFsFileStorage } from "@remix-run/file-storage/fs";
 import { type FileUpload, parseFormData } from "@remix-run/form-data-parser";
 import * as Sentry from "@sentry/react-router";
-import PullToRefresh from "pulltorefreshjs";
 import type { ComponentProps } from "react";
 import { useEffect } from "react";
 import type { LinksFunction, MetaFunction } from "react-router";
@@ -41,6 +40,7 @@ import { getEnv } from "./utils/env.server";
 import { badRequest } from "./utils/responseUtils";
 import { profileSchema } from "./utils/schemas/profileSchema";
 import { useTheme, type Theme } from "./utils/theme";
+import { usePullToRefresh } from "./utils/usePullToRefresh";
 import { useRevalidateOnFocus } from "./utils/useRevalidateOnFocus";
 import { transformErrorResponse } from "./utils/validateUtils";
 
@@ -103,25 +103,7 @@ const Document = ({ children, theme, env = {} }: DocumentProps) => {
 export function Layout({ children }: ComponentProps<never>) {
    const data = useLoaderData<typeof loader | null>();
    const theme = useTheme();
-   useEffect(() => {
-      const standalone = window.matchMedia("(display-mode: standalone)").matches;
-      if (!standalone) {
-         return; // not standalone; no pull to refresh needed
-      }
-
-      PullToRefresh.init({
-         mainElement: "body",
-         instructionsRefreshing: "Laster inn siden på nytt",
-         instructionsReleaseToRefresh: "Slipp for å laste inn på nytt",
-         instructionsPullToRefresh: "Dra for å laste inn på nytt",
-         onRefresh() {
-            window.location.reload();
-         },
-      });
-      return () => {
-         PullToRefresh.destroyAll();
-      };
-   }, []);
+   usePullToRefresh();
    return (
       <Document env={data?.ENV} theme={theme}>
          {children}
