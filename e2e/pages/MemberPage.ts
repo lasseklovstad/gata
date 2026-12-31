@@ -33,6 +33,7 @@ export class MemberPage {
    pageTitle: Locator;
    linkUserSelect: Locator;
    primaryUserSelect: Locator;
+   emailSwitch: Locator;
    page: Page;
    responsibilityModal: MemberResponsibilityModal;
    addResponsibilityButton: Locator;
@@ -50,6 +51,7 @@ export class MemberPage {
       this.primaryUserSelect = page.getByRole("button", {
          name: "Primær epost",
       });
+      this.emailSwitch = page.getByRole("switch", { name: "E-post" });
       this.responsibilityModal = new MemberResponsibilityModal(page);
       this.addResponsibilityButton = page.getByRole("link", {
          name: "Legg til ansvarspost",

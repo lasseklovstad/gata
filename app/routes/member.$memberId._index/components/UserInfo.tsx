@@ -9,6 +9,7 @@ import { Input } from "~/components/ui/input";
 import { NativeSelect } from "~/components/ui/native-select";
 import { Typography } from "~/components/ui/typography";
 
+import { EmailSubscriptionSwitch } from "./EmailSubscriptionSwitch";
 import { SelectPrimaryEmail } from "./SelectPrimaryEmail";
 import type { IContingentInfo } from "../../../types/ContingentInfo.type";
 import { isAdmin, isMember } from "../../../utils/roleUtils";
@@ -44,7 +45,11 @@ export const UserInfo = ({ user, contingentInfo, loggedInUser }: UserInfoProps) 
                <strong>Navn:</strong> {user.name}
             </Typography>
             {isAdmin(loggedInUser) ? (
-               <SelectPrimaryEmail user={user} />
+               <div className="space-y-4">
+                  <SelectPrimaryEmail user={user} />
+                  {/* Only members get these emails */}
+                  {isMember(user) ? <EmailSubscriptionSwitch user={user} /> : null}
+               </div>
             ) : (
                <Typography>
                   <strong>Email:</strong> {user.primaryUser.email}

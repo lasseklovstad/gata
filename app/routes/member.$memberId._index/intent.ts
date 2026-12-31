@@ -7,6 +7,7 @@ export const memberIntent = {
    updateContingent: "update-contingent",
    updateLinkedUsers: "update-linked-users",
    updatePrimaryUserEmail: "update-primary-user-email",
+   updateEmailSubscription: "update-email-subscription",
 } as const;
 
 const DeleteUserSchema = zfd.formData({
@@ -30,6 +31,10 @@ const UpdatePrimaryUserEmailSchema = zfd.formData({
    intent: z.literal(memberIntent.updatePrimaryUserEmail),
    primaryUserEmail: zfd.text(),
 });
+const UpdateEmailSubscriptionSchema = zfd.formData({
+   intent: z.literal(memberIntent.updateEmailSubscription),
+   emailSubscription: zfd.checkbox(),
+});
 
 export const MemberActionSchema = z.union([
    DeleteUserSchema,
@@ -37,4 +42,5 @@ export const MemberActionSchema = z.union([
    UpdateContingentSchema,
    UpdateLinkedUsersSchema,
    UpdatePrimaryUserEmailSchema,
+   UpdateEmailSubscriptionSchema,
 ]);
