@@ -75,7 +75,8 @@ export const UserForm = ({ user, crop, picture, setCrop, setPicture, setZoom, zo
                   <Mail /> E-post
                </FormLabel>
                <FormDescription>
-                  Få tilsendt e-post hvis en bruker velger å publisere en nyhet eller nytt dokument
+                  Få tilsendt e-post hvis en bruker velger å publisere en nyhet eller nytt dokument, og om nye
+                  arrangement hvis du ikke har push notifikasjoner
                </FormDescription>
             </div>
             <FormControl render={(props) => <Switch {...props} defaultChecked={user.subscribe} />} />

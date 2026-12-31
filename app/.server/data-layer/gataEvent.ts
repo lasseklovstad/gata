@@ -1,5 +1,8 @@
 import type { PushSubscription } from "web-push";
+import { z } from "zod";
 
+import { formatLongDate } from "~/utils/date.utils";
+import { escapeHtml } from "~/utils/emailUtils";
 import type { EventSchema } from "~/utils/schemas/eventSchema";
 
 import { getEvent, getEventParticipant, insertEvent, updateEvent, updateIsUserParticipating } from "../db/gataEvent";
@@ -10,7 +13,8 @@ import {
    getSubscriptionForMessage,
    getAllSubscriptionsForEvent,
 } from "../db/pushSubscriptions";
-import type { User } from "../db/user";
+import { getSubscribedUsersWithoutPush, type User } from "../db/user";
+import { sendEmails } from "../services/email";
 import { sendPushNotification } from "../services/pushNoticiationService";
 
 export const updateParticipatingAndNotify = async (
@@ -43,7 +47,8 @@ export const updateEventAndNotify = async (
    loggedInUser: User,
    eventId: number,
    { startDate, startTime, description, title, visibility }: EventSchema,
-   shouldNotifyNewEvent: boolean
+   shouldNotifyNewEvent: boolean,
+   origin: string
 ) => {
    await updateEvent(eventId, {
       title,
@@ -56,7 +61,7 @@ export const updateEventAndNotify = async (
    const event = await getEvent(eventId);
 
    if (shouldNotifyNewEvent) {
-      await notifyNewEvent(loggedInUser, event.title, event.id);
+      await notifyNewEvent(loggedInUser, event, origin);
    } else {
       const subscriptions = await getAllSubscriptionsNotUnsubscribedEvent(eventId, loggedInUser.id);
       await sendPushNotification(
@@ -70,21 +75,42 @@ export const updateEventAndNotify = async (
    }
 };
 
-const notifyNewEvent = async (loggedInUser: User, title: string, eventId: number) => {
+type NewEvent = { id: number; title: string; startDate?: string | null; startTime?: string | null };
+
+const notifyNewEvent = async (loggedInUser: User, event: NewEvent, origin: string) => {
    const subscriptions = await getAllSubscriptions(loggedInUser.id);
    await sendPushNotification(
       subscriptions.map((s) => s.subscription as PushSubscription),
       {
-         body: `📅 Nytt arrangement ${title} opprettet. Si i fra om du kommer 🎉`,
-         data: { url: `/event/${eventId}` },
+         body: `📅 Nytt arrangement ${event.title} opprettet. Si i fra om du kommer 🎉`,
+         data: { url: `/event/${event.id}` },
          icon: "/logo192.png",
       }
    );
+   // After the push, which removes expired subscriptions, so those members get the email instead
+   await emailNewEvent(loggedInUser, event, origin);
+};
+
+const emailNewEvent = async (loggedInUser: User, { id, title, startDate, startTime }: NewEvent, origin: string) => {
+   // One invalid address could make Resend refuse the emails to everyone
+   const users = (await getSubscribedUsersWithoutPush(loggedInUser.id)).filter(
+      ({ email }) => z.string().email().safeParse(email).success
+   );
+   const subject = `Nytt arrangement: ${title}`;
+   const html = `
+      <h1>${escapeHtml(title)}</h1>
+      <p>Dato: ${startDate ? formatLongDate(startDate) : "Ikke bestemt enda"}</p>
+      <p>Tidspunkt: ${startTime ? escapeHtml(startTime) : "Ikke bestemt enda"}</p>
+      <p><a href="${origin}/event/${id}">Se arrangementet og si i fra om du kommer</a></p>
+      <p>Du får denne e-posten fordi du har skrudd på e-post i profilen din på Gata, og ikke har push notifikasjoner.</p>
+      `;
+   await sendEmails(users.map((user) => ({ to: user.email, subject, html })));
 };
 
 export const createEventAndNotify = async (
    loggedInUser: User,
-   { startDate, startTime, description, title, visibility }: EventSchema
+   { startDate, startTime, description, title, visibility }: EventSchema,
+   origin: string
 ) => {
    const eventId = await insertEvent({
       title,
@@ -96,7 +122,7 @@ export const createEventAndNotify = async (
    });
 
    if (visibility === "everyone") {
-      await notifyNewEvent(loggedInUser, title, eventId);
+      await notifyNewEvent(loggedInUser, { id: eventId, title, startDate, startTime }, origin);
    }
 
    return eventId;

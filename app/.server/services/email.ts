@@ -26,6 +26,8 @@ export const sendEmails = async (emails: Email[]): Promise<boolean> => {
                "User-Agent": "email-client/1.0",
             },
             body: JSON.stringify(batch),
+            // Whoever triggered the email is waiting for the response
+            signal: AbortSignal.timeout(10_000),
          });
          if (!response.ok) {
             console.error("Error sending email:", response.status, await response.text());

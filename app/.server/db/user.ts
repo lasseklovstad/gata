@@ -1,7 +1,7 @@
-import { and, count, desc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, notExists, notInArray, or, sql } from "drizzle-orm";
 
 import { db } from "db/config.server";
-import { contingent, externalUser, responsibilityYear, role, user, userRoles } from "db/schema";
+import { contingent, externalUser, pushSubscriptions, responsibilityYear, role, user, userRoles } from "db/schema";
 import type { LoginProfile } from "~/types/LoginProfile";
 import { normalizeEmail } from "~/utils/emailUtils";
 import { RoleName } from "~/utils/roleUtils";
@@ -204,6 +204,25 @@ export const getSubscribedUsers = async () => {
       .innerJoin(userRoles, eq(userRoles.usersId, user.id))
       .innerJoin(role, eq(role.id, userRoles.roleId))
       .where(and(eq(user.subscribe, true), eq(role.roleName, RoleName.Member)));
+};
+
+/** Members who want email, and don't have push notifications on any device */
+export const getSubscribedUsersWithoutPush = async (notIncludedUser: string) => {
+   return await db
+      // A user can have the same role twice
+      .selectDistinct({ email: externalUser.email })
+      .from(user)
+      .innerJoin(externalUser, eq(externalUser.id, user.primaryExternalUserId))
+      .innerJoin(userRoles, eq(userRoles.usersId, user.id))
+      .innerJoin(role, eq(role.id, userRoles.roleId))
+      .where(
+         and(
+            eq(user.subscribe, true),
+            eq(role.roleName, RoleName.Member),
+            ne(user.id, notIncludedUser),
+            notExists(db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id)))
+         )
+      );
 };
 
 export const getUsersThatHasNotPaidContingent = async (year: number) => {

@@ -9,6 +9,7 @@ import {
    getUser,
    updateLinkedExternalUsers,
    updatePrimaryEmail,
+   updateUser,
 } from "~/.server/db/user";
 import { AvatarUserButton } from "~/components/AvatarUser";
 import { useConfirmDialog } from "~/components/ConfirmDialog";
@@ -75,6 +76,11 @@ export const action = async ({ request, params: { memberId } }: Route.ActionArgs
          if (!(await updatePrimaryEmail(memberId, form.primaryUserEmail))) {
             throw badRequest("E-posten er ikke knyttet til medlemmet");
          }
+         return { ok: true };
+      }
+      case memberIntent.updateEmailSubscription: {
+         requireAdminRole(loggedInUser);
+         await updateUser(memberId, { subscribe: form.emailSubscription });
          return { ok: true };
       }
    }

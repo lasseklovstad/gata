@@ -22,6 +22,7 @@ import { PageLayout } from "~/components/PageLayout";
 import { TabNavLink } from "~/components/TabNavLink";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
+import { getAppOrigin } from "~/utils/env.server";
 import { transformCloudflare } from "~/utils/file.utils";
 import { isUserOrganizer } from "~/utils/gataEventUtils";
 import { badRequest } from "~/utils/responseUtils";
@@ -107,7 +108,13 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       }
       // Notify all members when visibility is changed to everyone
       const shouldNotifyNewEvent = event.visibility !== "everyone" && updateEventForm.data.visibility === "everyone";
-      await updateEventAndNotify(loggedInUser, eventId, updateEventForm.data, shouldNotifyNewEvent);
+      await updateEventAndNotify(
+         loggedInUser,
+         eventId,
+         updateEventForm.data,
+         shouldNotifyNewEvent,
+         getAppOrigin(request)
+      );
       return { ok: true };
    }
    if (intent === "updateOrganizers") {
