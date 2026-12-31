@@ -6,7 +6,6 @@ import { AvatarUserButton } from "~/components/AvatarUser";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { cn } from "~/utils";
-import { getDateWithTimeZone } from "~/utils/date.utils";
 
 import type { Route } from "./+types/route";
 import { LikeButton } from "./LikeButton";
@@ -76,10 +75,10 @@ export const ReplyList = ({ message, focusMessageId, loggedInUser }: Props) => {
    );
 };
 
-function getTimeDifference(dateString: string) {
+function getTimeDifference(date: Date) {
    const now = new Date();
 
-   const duration = intervalToDuration({ start: getDateWithTimeZone(dateString), end: now });
+   const duration = intervalToDuration({ start: date, end: now });
 
    if (duration.days && duration.days > 0) {
       return `${duration.days} dager siden`;

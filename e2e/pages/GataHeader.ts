@@ -16,6 +16,7 @@ export class GataHeader {
       this.memberLink = page.getByRole("link", { name: "Medlemmer" });
       this.documentsLink = page.getByRole("link", {
          name: "Aktuelle dokumenter",
+         exact: true,
       });
       this.menuButton = page.getByRole("button", { name: "Åpne meny", exact: true });
       this.menu = page.getByRole("menu");

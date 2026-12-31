@@ -111,7 +111,7 @@ export const getResponsibilityYears = (userId: string) => {
 export const insertOrUpdateExternalUser = async ({ email, id, name, photo }: LoginProfile) => {
    const values = {
       email,
-      lastSeen: sql`(CURRENT_TIMESTAMP)`,
+      lastSeen: new Date(),
       name: name ?? email,
       picture: photo,
    };
@@ -131,10 +131,7 @@ export const insertOrUpdateExternalUser = async ({ email, id, name, photo }: Log
  * A no-op (0 rows) if the external user no longer exists.
  */
 export const updateExternalUserLastSeen = async (externalUserId: string) => {
-   await db
-      .update(externalUser)
-      .set({ lastSeen: sql`(CURRENT_TIMESTAMP)` })
-      .where(eq(externalUser.id, externalUserId));
+   await db.update(externalUser).set({ lastSeen: new Date() }).where(eq(externalUser.id, externalUserId));
 };
 
 export const getNumberOfAdmins = async () => {

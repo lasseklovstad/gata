@@ -1,8 +1,9 @@
-import { desc, eq, sql, and } from "drizzle-orm";
+import { desc, eq, and } from "drizzle-orm";
 
 import { db } from "db/config.server";
 import { gataReport } from "db/schema";
 import { ReportType } from "~/types/GataReport.type";
+import { getDateInNorway } from "~/utils/date.utils";
 import type { ReportSchema } from "~/utils/formSchema";
 
 import type { User } from "./user";
@@ -30,6 +31,37 @@ export const getReportsWithContent = async (reportType: ReportType) => {
       .where(and(eq(gataReport.type, reportType), eq(gataReport.isDeleted, false)))
       .orderBy(desc(gataReport.createdDate))
       .limit(50);
+};
+
+export const getRecentNews = async (limit: number) => {
+   const news = await db
+      .select({ id: gataReport.id, title: gataReport.title, dateTime: gataReport.createdDate })
+      .from(gataReport)
+      .where(and(eq(gataReport.type, ReportType.NEWS), eq(gataReport.isDeleted, false)))
+      .orderBy(desc(gataReport.createdDate))
+      .limit(limit);
+   return news.map((report) => ({ type: "news" as const, ...report }));
+};
+
+/** One item per document, with its latest change */
+export const getRecentDocuments = async (limit: number) => {
+   const documents = await db
+      .select({
+         id: gataReport.id,
+         title: gataReport.title,
+         createdDate: gataReport.createdDate,
+         dateTime: gataReport.lastModifiedDate,
+      })
+      .from(gataReport)
+      .where(and(eq(gataReport.type, ReportType.DOCUMENT), eq(gataReport.isDeleted, false)))
+      .orderBy(desc(gataReport.lastModifiedDate))
+      .limit(limit);
+   return documents.map(({ createdDate, ...document }) => ({
+      type: "document" as const,
+      ...document,
+      // The content is written after the document is created, so changes on the first day are part of making it
+      isNew: getDateInNorway(createdDate) === getDateInNorway(document.dateTime),
+   }));
 };
 
 export const getReportSimple = async (reportId: string) => {
@@ -83,7 +115,7 @@ export const updateReport = async (reportId: string, values: ReportSchema, logge
          ...values,
          type: ReportType[values.type],
          lastModifiedBy: loggedInUser.name,
-         lastModifiedDate: sql`(CURRENT_TIMESTAMP)`,
+         lastModifiedDate: new Date(),
       })
       .where(eq(gataReport.id, reportId));
 };
@@ -98,7 +130,7 @@ export const updateReportContent = async (reportId: string, content: string, log
       .set({
          content,
          lastModifiedBy: loggedInUser.name,
-         lastModifiedDate: sql`(CURRENT_TIMESTAMP)`,
+         lastModifiedDate: new Date(),
       })
       .where(eq(gataReport.id, reportId));
 };

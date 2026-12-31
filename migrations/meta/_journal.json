@@ -155,6 +155,20 @@
       "when": 1798579736383,
       "tag": "0021_flashy_falcon",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798667922241,
+      "tag": "0022_event_activity_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798708387103,
+      "tag": "0023_utc_timestamps",
+      "breakpoints": true
     }
   ]
 }
