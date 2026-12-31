@@ -39,7 +39,7 @@ export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser }: ResponsiveAppBarP
    };
 
    return (
-      <header className="bg-primary shadow-xl">
+      <header className="bg-primary shadow-xl dark:bg-background dark:border-b dark:shadow-none">
          <div className="py-2 px-4 max-w-[1000px] w-full me-auto ms-auto">
             <div className="flex items-center">
                <Link to="/home" className="mr-2 hidden md:block">
@@ -59,13 +59,13 @@ export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser }: ResponsiveAppBarP
                   {filteredPages.map((page) => {
                      if (page.url.startsWith("https")) {
                         return (
-                           <Button key={page.url} as="a" href={page.url} target="_blank">
+                           <Button key={page.url} variant="header" as="a" href={page.url} target="_blank">
                               {page.name}
                            </Button>
                         );
                      }
                      return (
-                        <Button as={Link} to={page.url} key={page.url}>
+                        <Button key={page.url} variant="header" as={Link} to={page.url}>
                            {page.name}
                         </Button>
                      );

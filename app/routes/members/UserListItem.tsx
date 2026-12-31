@@ -16,7 +16,7 @@ type UserListItemProps = {
 export const UserListItem = ({ user, isLoggedInUserAdmin, isPushSubscribed }: UserListItemProps) => {
    const isCurrentContingentPaid = user.contingents.find((c) => c.year === new Date().getFullYear())?.isPaid;
    return (
-      <li className="hover:bg-blue-50">
+      <li className="hover:bg-blue-50 dark:hover:bg-blue-950">
          <Link to={`/member/${user.id}`}>
             <div className="flex gap-4 p-2 items-center">
                <AvatarUser user={user} />
@@ -32,16 +32,22 @@ export const UserListItem = ({ user, isLoggedInUserAdmin, isPushSubscribed }: Us
                         {isPushSubscribed ? (
                            <Bell className="text-primary" aria-label="Abonnerer på pushvarsler" />
                         ) : (
-                           <BellOff className="text-gray-500" aria-label="Abonnerer ikke på pushvarsler" />
+                           <BellOff
+                              className="text-gray-500 dark:text-muted-foreground"
+                              aria-label="Abonnerer ikke på pushvarsler"
+                           />
                         )}
                         {user.subscribe ? (
                            <MailCheck className="text-primary" aria-label="Abonnerer på mail" />
                         ) : (
-                           <MailMinus className="text-gray-500" aria-label="Abonnerer ikke på mail" />
+                           <MailMinus
+                              className="text-gray-500 dark:text-muted-foreground"
+                              aria-label="Abonnerer ikke på mail"
+                           />
                         )}
                      </div>
                   </div>
-                  <Typography variant="smallText" className="text-gray-500">
+                  <Typography variant="smallText" className="text-gray-500 dark:text-muted-foreground">
                      Sist aktiv: {new Date(user.primaryUser.lastSeen).toLocaleDateString("no")}
                   </Typography>
                   {isLoggedInUserAdmin && isMember(user) && (

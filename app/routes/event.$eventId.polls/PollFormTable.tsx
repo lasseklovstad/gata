@@ -73,7 +73,7 @@ export const PollFormTable = <OptionType extends { id: number; numberOfVotes: nu
                {!isAnonymous
                   ? usersThatHasVoted.map((user) => {
                        return (
-                          <tr key={user.id} className="bg-white">
+                          <tr key={user.id} className="bg-background">
                              <th scope="row" align="center" className="border-b p-2" id={`${id}-user-${user.id}`}>
                                 <AvatarUser user={user} className="size-10" />
                              </th>
@@ -97,7 +97,7 @@ export const PollFormTable = <OptionType extends { id: number; numberOfVotes: nu
                        );
                     })
                   : null}
-               <tr className="bg-white">
+               <tr className="bg-background">
                   <th scope="row" align="center" className="border-b p-2" id={`${id}-user-${loggedInUser.id}`}>
                      <AvatarUser user={loggedInUser} className="size-10" />
                   </th>

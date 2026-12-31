@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { addDays, formatDate, subYears } from "date-fns";
+import { addDays, formatDate, parseISO, subYears } from "date-fns";
 
 import { env } from "e2e/pages/Environment";
 import { EventActivityPage } from "e2e/pages/EventActivityPage";
@@ -8,6 +8,7 @@ import { EventPage } from "e2e/pages/EventPage";
 import { EventPollPage } from "e2e/pages/EventPollPage";
 import { HomePage } from "e2e/pages/HomePage";
 import { testWithRoles as test } from "e2e/utils/fixtures";
+import { getDateInNorway } from "~/utils/date.utils";
 
 test.afterEach(async ({ adminPage }) => {
    const homePage = HomePage(adminPage);
@@ -20,7 +21,8 @@ test("Should answer the next event from the home page", async ({ memberPage, adm
    const homePage = HomePage(memberPage);
    const adminHomePage = HomePage(adminPage);
    const { createEvent } = EventFormPage(memberPage);
-   const startDate = addDays(new Date(), 1);
+   // The app counts days in Norway, but CI runs in UTC
+   const startDate = addDays(parseISO(getDateInNorway(new Date())), 1);
    await createEvent({ title: "Julebord", description: "", startDate: addDays(startDate, 1) });
    await createEvent({ title: "Pils", description: "", startDate, startTime: "18:00" });
    await createEvent({ title: "Hyttetur", description: "" });

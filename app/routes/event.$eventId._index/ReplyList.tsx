@@ -49,7 +49,7 @@ export const ReplyList = ({ message, focusMessageId, loggedInUser }: Props) => {
                   <div className="flex gap-2">
                      <AvatarUserButton className="size-8" user={reply.user} />
                      <div>
-                        <div className="p-2 bg-gray-200 rounded-xl">
+                        <div className="p-2 bg-gray-200 dark:bg-muted rounded-xl">
                            <Typography variant="mutedText">{reply.user.name}</Typography>
                            <Message message={reply.message} username={loggedInUser.name} />
                            <Likes likes={reply.likes} size="small" />

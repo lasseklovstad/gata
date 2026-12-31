@@ -55,7 +55,7 @@ export const SelectPrimaryEmail = ({ user }: Props) => {
                            <ListboxOption
                               key={person.value}
                               value={person.value}
-                              className="flex gap-2 cursor-default data-selected:bg-blue-200 data-focus:bg-blue-100 py-1 px-2"
+                              className="flex gap-2 cursor-default data-selected:bg-blue-200 data-focus:bg-blue-100 dark:data-selected:bg-blue-800 dark:data-focus:bg-blue-900 py-1 px-2"
                            >
                               {person.icon} {person.label}
                            </ListboxOption>

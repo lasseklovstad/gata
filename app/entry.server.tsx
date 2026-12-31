@@ -1,18 +1,30 @@
 import { createReadableStreamFromReadable } from "@react-router/node";
 import * as Sentry from "@sentry/react-router";
 import { renderToPipeableStream } from "react-dom/server";
-import { isRouteErrorResponse, ServerRouter, type HandleErrorFunction } from "react-router";
+import { isRouteErrorResponse, ServerRouter, type HandleErrorFunction, type ServerRouterProps } from "react-router";
 
 import { getEnv, init } from "./utils/env.server";
+import { ServerThemeContext } from "./utils/theme";
+import { getTheme } from "./utils/theme.server";
 
 init();
 global.ENV = getEnv();
 
-const handleRequest = Sentry.createSentryHandleRequest({
-   ServerRouter,
-   renderToPipeableStream,
-   createReadableStreamFromReadable,
-});
+type HandleRequestArgs = Parameters<ReturnType<typeof Sentry.createSentryHandleRequest>>;
+
+const handleRequest = async (...args: HandleRequestArgs) => {
+   const theme = await getTheme(args[0]);
+   const ThemedServerRouter = (props: ServerRouterProps) => (
+      <ServerThemeContext value={theme}>
+         <ServerRouter {...props} />
+      </ServerThemeContext>
+   );
+   return Sentry.createSentryHandleRequest({
+      ServerRouter: ThemedServerRouter,
+      renderToPipeableStream,
+      createReadableStreamFromReadable,
+   })(...args);
+};
 
 export default handleRequest;
 

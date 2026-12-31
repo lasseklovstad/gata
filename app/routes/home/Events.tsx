@@ -57,7 +57,7 @@ const EventList = ({ title, events }: EventListProps) => {
          </Typography>
          <ul className="flex gap-2 flex-wrap" aria-labelledby={titleId}>
             {events.map((event) => (
-               <li key={event.id} className="bg-orange-100 rounded shadow-sm flex max-w-full">
+               <li key={event.id} className="bg-orange-100 dark:bg-orange-900 rounded shadow-sm flex max-w-full">
                   <Link
                      to={href("/event/:eventId", { eventId: event.id.toString() })}
                      className="w-full flex gap-2 py-2 px-4"

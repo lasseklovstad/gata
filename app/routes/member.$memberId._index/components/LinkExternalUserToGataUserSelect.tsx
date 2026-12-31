@@ -75,7 +75,10 @@ export const LinkExternalUserToGataUserSelect = ({
                      {selectedOptions.length > 0 && (
                         <ul className="flex gap-2 flex-wrap">
                            {selectedOptions.map((person) => (
-                              <li key={person.value} className="flex gap-2 items-center bg-blue-100 p-0.5 rounded">
+                              <li
+                                 key={person.value}
+                                 className="flex gap-2 items-center bg-blue-100 dark:bg-blue-900 p-0.5 rounded"
+                              >
                                  {person.icon} {person.label}
                                  {!person.isFixed ? (
                                     <Button
@@ -120,7 +123,7 @@ export const LinkExternalUserToGataUserSelect = ({
                            <ComboboxOption
                               key={person.value}
                               value={person}
-                              className="data-focus:bg-blue-100 data-selected:hidden p-2 flex gap-2 items-center"
+                              className="data-focus:bg-blue-100 dark:data-focus:bg-blue-900 data-selected:hidden p-2 flex gap-2 items-center"
                            >
                               {person.icon} {person.label}
                            </ComboboxOption>
