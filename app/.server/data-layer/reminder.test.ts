@@ -1,13 +1,13 @@
 import { createDecipheriv, createECDH, hkdfSync, randomBytes, type ECDH } from "node:crypto";
 
 import { eq } from "drizzle-orm";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, passthrough } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import webpush from "web-push";
 
 import { db } from "db/config.server";
-import { poll, userRoles } from "db/schema";
+import { poll, pushSubscriptions, userRoles } from "db/schema";
 import { RoleName } from "~/utils/roleUtils";
 
 import { sendDailyReminders } from "./reminder";
@@ -27,8 +27,11 @@ import { insertOrUpdateExternalUser, insertUser } from "../db/user";
 type Device = { name: string; keys: ECDH; auth: Buffer };
 type Push = { to: string; body: string; url: string };
 
+const PUSH_URL = "https://push.example.com/:id";
+
 const devices = new Map<string, Device>();
 let pushes: Push[] = [];
+let timesToLive: number[] = [];
 
 /** Reads the message like a browser does, see RFC 8291 */
 const decrypt = ({ keys, auth }: Device, message: Buffer) => {
@@ -46,10 +49,11 @@ const decrypt = ({ keys, auth }: Device, message: Buffer) => {
 };
 
 const server = setupServer(
-   http.post("https://push.example.com/:id", async ({ request, params }) => {
+   http.post(PUSH_URL, async ({ request, params }) => {
       const device = devices.get(params.id as string);
       if (!device) return new HttpResponse(null, { status: 404 });
       const { body, data } = decrypt(device, Buffer.from(await request.arrayBuffer()));
+      timesToLive.push(Number(request.headers.get("TTL")));
       pushes.push({ to: device.name, body, url: data.url });
       return new HttpResponse(null, { status: 201 });
    })
@@ -62,8 +66,10 @@ beforeAll(() => {
    server.listen({ onUnhandledFrame: "error" });
 });
 beforeEach(() => {
+   server.resetHandlers();
    devices.clear();
    pushes = [];
+   timesToLive = [];
 });
 afterAll(() => {
    server.close();
@@ -149,6 +155,75 @@ describe("when the reminders are sent", () => {
       await Promise.all([sendDailyReminders(noon("2026-06-15")), sendDailyReminders(noon("2026-06-15"))]);
       await sendDailyReminders(new Date("2026-06-15T15:00:00Z"));
       expect(pushes).toHaveLength(1);
+   });
+});
+
+describe("delivery", () => {
+   const createReminder = async () => {
+      const kari = await createUser("kari");
+      const eventId = await createEvent(kari, { startDate: "2026-06-16" });
+      await updateIsUserParticipating(eventId, kari, true, null);
+   };
+   const failTimes = (times: number, respond: () => Response) => {
+      let attempts = 0;
+      // Without a response, the request goes on to the handler that delivers it
+      server.use(http.post(PUSH_URL, () => (++attempts <= times ? respond() : undefined)));
+      return () => attempts;
+   };
+
+   it.each([
+      ["the morning", "2026-06-15T08:00:00Z", 14 * 3600],
+      ["the evening", "2026-06-15T18:30:15Z", 3.5 * 3600 - 15],
+   ])("expires at midnight in Norway when sent in %s", async (_, now, expected) => {
+      await createReminder();
+      await sendDailyReminders(new Date(now));
+      expect(timesToLive).toHaveLength(1);
+      expect(timesToLive[0]).toBeLessThanOrEqual(expected);
+      expect(timesToLive[0]).toBeGreaterThan(expected - 5);
+   });
+
+   it.each([429, 503])("tries again when the push service answers %i", async (status) => {
+      await createReminder();
+      const getAttempts = failTimes(2, () => new HttpResponse(null, { status }));
+      await sendDailyReminders(noon("2026-06-15"), [1, 1]);
+      expect(getAttempts()).toBe(3);
+      expect(pushes).toHaveLength(1);
+   });
+
+   it("tries again when the push service can't be reached", async () => {
+      await createReminder();
+      // Nothing listens on port 1
+      const endpoint = "https://127.0.0.1:1/push";
+      const [{ subscription }] = await db.select().from(pushSubscriptions);
+      await db.update(pushSubscriptions).set({ subscription: { ...(subscription as object), endpoint } });
+      let attempts = 0;
+      server.use(
+         http.post(endpoint, () => {
+            attempts++;
+            return passthrough();
+         })
+      );
+      await expect(sendDailyReminders(noon("2026-06-15"), [1, 1])).rejects.toThrow("1 reminders could not be sent");
+      expect(attempts).toBe(3);
+   });
+
+   it("fails when it still doesn't work, but sends to everyone else", async () => {
+      await createReminder();
+      const ola = await createUser("ola");
+      const [{ id: eventId }] = await db.query.gataEvent.findMany();
+      await updateIsUserParticipating(eventId, ola, true, null);
+      const [olaId] = [...devices].find(([, device]) => device.name === "ola")!;
+      server.use(http.post(`https://push.example.com/${olaId}`, () => new HttpResponse(null, { status: 503 })));
+
+      await expect(sendDailyReminders(noon("2026-06-15"), [1])).rejects.toThrow("1 reminders could not be sent");
+      expect(pushes.map((push) => push.to)).toEqual(["kari"]);
+   });
+
+   it("doesn't try again when the message may have been accepted", async () => {
+      await createReminder();
+      const getAttempts = failTimes(1, () => HttpResponse.error());
+      await expect(sendDailyReminders(noon("2026-06-15"), [1, 1])).rejects.toThrow("1 reminders could not be sent");
+      expect(getAttempts()).toBe(1);
    });
 });
 
