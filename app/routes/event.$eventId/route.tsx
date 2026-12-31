@@ -107,7 +107,13 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       }
       // Notify all members when visibility is changed to everyone
       const shouldNotifyNewEvent = event.visibility !== "everyone" && updateEventForm.data.visibility === "everyone";
-      await updateEventAndNotify(loggedInUser, eventId, updateEventForm.data, shouldNotifyNewEvent);
+      await updateEventAndNotify(
+         loggedInUser,
+         eventId,
+         updateEventForm.data,
+         shouldNotifyNewEvent,
+         new URL(request.url).origin
+      );
       return { ok: true };
    }
    if (intent === "updateOrganizers") {

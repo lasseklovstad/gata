@@ -20,7 +20,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
    if (!event.success) {
       return transformErrorResponse(event.error);
    }
-   const eventId = await createEventAndNotify(loggedInUser, event.data);
+   const eventId = await createEventAndNotify(loggedInUser, event.data, new URL(request.url).origin);
    return redirect(`/event/${eventId}`);
 };
 
