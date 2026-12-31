@@ -1,22 +1,19 @@
 import { Calendar, Heart } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
-import { href, Link, useFetcher } from "react-router";
+import { href, Link } from "react-router";
 
-import { getCanPublishRecap, getRecapYears, publishRecapAndNotify } from "~/.server/data-layer/yearlyRecap";
+import { getRecapYears } from "~/.server/data-layer/yearlyRecap";
 import { getRecap } from "~/.server/db/yearlyRecap";
 import { AvatarUser } from "~/components/AvatarUser";
 import { CloudImageFullscreen } from "~/components/CloudImageFullscreen";
-import { useConfirmDialog } from "~/components/ConfirmDialog";
 import { PageLayout } from "~/components/PageLayout";
 import { TabNavLink } from "~/components/TabNavLink";
-import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
 import { formatLongDate, getDateInNorway } from "~/utils/date.utils";
 import { transformCloudflare } from "~/utils/file.utils";
-import { badRequest } from "~/utils/responseUtils";
-import { requireAdminRole, RoleName } from "~/utils/roleUtils";
+import { RoleName } from "~/utils/roleUtils";
 
 import type { Route } from "./+types/route";
 
@@ -30,29 +27,14 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
    if (year === undefined) {
       throw new Response("Fant ingen oppsummering for dette året", { status: 404 });
    }
-   const [recap, canPublish] = await Promise.all([
-      getRecap(year, today),
-      getCanPublishRecap(loggedInUser, year, today),
-   ]);
-   return { year, years, recap, canPublish };
-};
-
-export const action = async ({ request, params }: Route.ActionArgs) => {
-   const loggedInUser = await getRequiredUser(request, [RoleName.Member]);
-   requireAdminRole(loggedInUser);
-   const year = Number(params.year);
-   if (!(await getCanPublishRecap(loggedInUser, year, getDateInNorway(new Date())))) {
-      throw badRequest("Oppsummeringen kan ikke publiseres");
-   }
-   await publishRecapAndNotify(loggedInUser, year);
-   return { ok: true };
+   return { year, years, recap: await getRecap(year, today) };
 };
 
 const formatCount = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 
 const averageFormat = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 1 });
 
-export default function YearlyRecap({ loaderData: { year, years, recap, canPublish } }: Route.ComponentProps) {
+export default function YearlyRecap({ loaderData: { year, years, recap } }: Route.ComponentProps) {
    const { events, numberOfPhotos, numberOfMessages, photos, activeMembers } = recap;
    const numberOfAttending = events.reduce((sum, event) => sum + event.numberOfAttending, 0);
    const isEmpty = events.length === 0 && activeMembers.length === 0;
@@ -70,7 +52,6 @@ export default function YearlyRecap({ loaderData: { year, years, recap, canPubli
                   ))}
                </ul>
             </nav>
-            {canPublish ? <PublishRecap key={year} year={year} /> : null}
          </div>
 
          {isEmpty ? (
@@ -206,23 +187,6 @@ const MostLikedPhotos = ({ titleId, photos }: MostLikedPhotosProps) => {
             />
          ) : null}
       </>
-   );
-};
-
-const PublishRecap = ({ year }: { year: number }) => {
-   const fetcher = useFetcher<typeof action>();
-   const { openConfirmDialog, ConfirmDialogComponent } = useConfirmDialog({
-      text: `Alle medlemmer får varsel om at Gata ${year} er klar.`,
-      onConfirm: () => fetcher.submit(null, { method: "POST" }),
-   });
-   return (
-      <div className="space-y-2">
-         <Typography variant="mutedText">Medlemmene har ikke fått varsel om denne oppsummeringen enda.</Typography>
-         <Button type="button" onClick={openConfirmDialog} isLoading={fetcher.state !== "idle"}>
-            Publiser og varsle
-         </Button>
-         {ConfirmDialogComponent}
-      </div>
    );
 };
 

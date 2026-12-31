@@ -11,16 +11,11 @@ export class MemberOverviewPage {
    private readonly listLoggedInUsers: Locator;
    private readonly listNotMembers: Locator;
    private readonly listAdmins: Locator;
-   readonly buttonContingent: Locator;
 
    constructor(page: Page) {
       this.page = page;
       this.header = new GataHeader(page);
       this.pageTitle = page.getByRole("heading", { name: "Brukere" });
-      this.buttonContingent = page.getByRole("link", {
-         name: "Kontigent",
-         exact: true,
-      });
       this.listMembers = page.getByRole("list", { name: "Medlemmer" });
       this.listAdmins = page.getByRole("list", { name: "Administrator" });
       this.listNotMembers = page.getByRole("list", { name: "Ikke medlem" });
@@ -53,6 +48,11 @@ export class MemberOverviewPage {
 
    async gotoUser(name: string, type: ListType) {
       await this.getUserListItem(name, type).click();
+   }
+
+   async verifyHasPaidContingent(name: string, type: ListType, hasPaid: boolean) {
+      const status = hasPaid ? "Betalt kontigent" : "Ikke betalt kontigent";
+      await expect(this.getUserListItem(name, type).getByText(status, { exact: true })).toBeVisible();
    }
 
    async verifyUsersInList(names: string | string[], type: ListType) {

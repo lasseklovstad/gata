@@ -43,13 +43,14 @@ export const getFirstEventYear = async (today: string) => {
    return firstDate ? Number(firstDate.slice(0, 4)) : undefined;
 };
 
-export const getIsRecapPublished = async (year: number) => {
-   return (await db.select().from(yearlyRecap).where(eq(yearlyRecap.year, year))).length > 0;
-};
-
 /** @returns false if it was already published */
 export const insertPublishedRecap = async (year: number) => {
    return (await db.insert(yearlyRecap).values({ year }).onConflictDoNothing().returning()).length > 0;
+};
+
+/** Makes the recap available for publishing again */
+export const deletePublishedRecap = async (year: number) => {
+   await db.delete(yearlyRecap).where(eq(yearlyRecap.year, year));
 };
 
 export const getRecentRecaps = async (limit: number) => {

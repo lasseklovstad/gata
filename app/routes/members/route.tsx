@@ -1,12 +1,8 @@
-import { Mail } from "lucide-react";
-import { Link, Outlet } from "react-router";
 import { zfd } from "zod-form-data";
 
 import { getAllSubscriptions } from "~/.server/db/pushSubscriptions";
 import { deleteExternalUser, getNotMemberUsers, getUsers, insertUser } from "~/.server/db/user";
 import { PageLayout } from "~/components/PageLayout";
-import { Button } from "~/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
 import { Typography } from "~/components/ui/typography";
 import { ExternalUsersWithNoGataUser } from "~/routes/members/ExternalUsersWithNoGataUser";
 import { UserListItem } from "~/routes/members/UserListItem";
@@ -59,24 +55,7 @@ export default function MemberPage({
 
    return (
       <PageLayout>
-         <div className="flex justify-between items-center">
-            <Typography variant="h1">Brukere</Typography>
-            {userIsAdmin && (
-               <TooltipProvider>
-                  <Tooltip>
-                     <TooltipTrigger asChild>
-                        <Button as={Link} to="contingent">
-                           <Mail className="mr-1" />
-                           Kontigent
-                        </Button>
-                     </TooltipTrigger>
-                     <TooltipContent>
-                        <Typography>Send påminnelse om betaling til de som ikke har betalt kontigent</Typography>
-                     </TooltipContent>
-                  </Tooltip>
-               </TooltipProvider>
-            )}
-         </div>
+         <Typography variant="h1">Brukere</Typography>
          <Typography variant="h2" id="admin-title">
             Administratorer
          </Typography>
@@ -130,7 +109,6 @@ export default function MemberPage({
                <ExternalUsersWithNoGataUser externalUsers={externalUsers} />
             </>
          )}
-         <Outlet />
       </PageLayout>
    );
 }

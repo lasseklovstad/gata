@@ -125,6 +125,16 @@ export const contingent = sqliteTable(
    (table) => ({ pk: primaryKey({ columns: [table.year, table.userId] }) })
 );
 
+/** The days contingent reminders were sent, so members only get each of them once */
+export const contingentReminderRun = sqliteTable(
+   "contingent_reminder_run",
+   {
+      date: text("date").notNull(), // yyyy-MM-dd
+      channel: text("channel", { enum: ["push", "email"] }).notNull(),
+   },
+   (table) => [primaryKey({ columns: [table.date, table.channel] })]
+);
+
 export const responsibilityYear = sqliteTable("responsibility_year", {
    id: text("id")
       .primaryKey()

@@ -1,5 +1,7 @@
+import { and, eq } from "drizzle-orm";
+
 import { db } from "db/config.server";
-import { contingent } from "db/schema";
+import { contingent, contingentReminderRun } from "db/schema";
 
 export const getContingentInfo = () => {
    return {
@@ -13,4 +15,19 @@ export const updateContingent = async (userId: string, year: number, isPaid: boo
       .insert(contingent)
       .values({ isPaid, year, userId, amount })
       .onConflictDoUpdate({ target: [contingent.userId, contingent.year], set: { isPaid, year, amount } });
+};
+
+type ReminderChannel = typeof contingentReminderRun.$inferSelect.channel;
+
+/** @returns false if the reminders are already sent */
+export const claimContingentReminders = async (date: string, channel: ReminderChannel) => {
+   const claimed = await db.insert(contingentReminderRun).values({ date, channel }).onConflictDoNothing().returning();
+   return claimed.length > 0;
+};
+
+/** Makes the reminders available again, so they are sent later the same day */
+export const releaseContingentReminders = async (date: string, channel: ReminderChannel) => {
+   await db
+      .delete(contingentReminderRun)
+      .where(and(eq(contingentReminderRun.date, date), eq(contingentReminderRun.channel, channel)));
 };
