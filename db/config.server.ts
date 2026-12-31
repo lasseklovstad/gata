@@ -5,6 +5,11 @@ import { getDateInNorway } from "~/utils/date.utils";
 import { migrateDatabase } from "./migrateDatabase";
 import * as schema from "./schema";
 
+if (!process.env.APP_DATABASE_URL) {
+   // SQLite would use a temporary database, so everything seems to work until the data is gone
+   throw new Error("APP_DATABASE_URL is not set");
+}
+
 export const db = drizzle({ connection: { source: process.env.APP_DATABASE_URL }, schema });
 
 migrateDatabase(db, "migrations");

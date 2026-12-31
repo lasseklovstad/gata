@@ -5,6 +5,7 @@ import type { GataReport } from "db/schema";
 import type { User } from "~/.server/db/user";
 import { ButtonResponsive } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
+import { formatShortDate } from "~/utils/date.utils";
 
 import { ClientOnly } from "../../components/ClientOnly";
 import { RichTextPreview } from "../../components/RichTextEditor/RichTextPreview";
@@ -40,7 +41,7 @@ export const NewsItem = ({ report, loggedInUser }: NewsItemProps) => {
             {!report.content && <Typography>Det er ikke lagt til innhold enda.</Typography>}
          </div>
          <Typography className="text-gray-600 dark:text-muted-foreground">
-            Dato endret: {report.lastModifiedDate.toLocaleDateString("no")}
+            Dato endret: {formatShortDate(report.lastModifiedDate)}
          </Typography>
       </div>
    );

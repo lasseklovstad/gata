@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { User } from "~/.server/db/user";
 import { AvatarUser } from "~/components/AvatarUser";
 import { Typography } from "~/components/ui/typography";
+import { formatShortDate } from "~/utils/date.utils";
 
 import { isMember } from "../../utils/roleUtils";
 
@@ -48,7 +49,7 @@ export const UserListItem = ({ user, isLoggedInUserAdmin, isPushSubscribed }: Us
                      </div>
                   </div>
                   <Typography variant="smallText" className="text-gray-500 dark:text-muted-foreground">
-                     Sist aktiv: {user.primaryUser.lastSeen.toLocaleDateString("no")}
+                     Sist aktiv: {formatShortDate(user.primaryUser.lastSeen)}
                   </Typography>
                   {isLoggedInUserAdmin && isMember(user) && (
                      <Typography
