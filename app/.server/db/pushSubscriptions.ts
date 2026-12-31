@@ -2,7 +2,17 @@ import { and, eq, exists, getTableColumns, isNull, ne, or } from "drizzle-orm";
 import { union } from "drizzle-orm/sqlite-core";
 
 import { db } from "db/config.server";
-import { eventOrganizer, eventParticipants, messageReplies, messages, pushSubscriptions, user } from "db/schema";
+import {
+   eventOrganizer,
+   eventParticipants,
+   messageReplies,
+   messages,
+   pushSubscriptions,
+   role,
+   user,
+   userRoles,
+} from "db/schema";
+import { RoleName } from "~/utils/roleUtils";
 
 export const insertPushSubscription = async (userId: string, endpoint: string, subscription: PushSubscriptionJSON) => {
    await db.insert(pushSubscriptions).values({ userId, subscription, endpoint });
@@ -14,6 +24,15 @@ export const deletePushSubscription = async (endpoint: string) => {
 
 export const getAllSubscriptions = async (notIncludedUser: string) => {
    return await db.select().from(pushSubscriptions).where(ne(pushSubscriptions.userId, notIncludedUser));
+};
+
+export const getMemberSubscriptions = async (notIncludedUser: string) => {
+   return await db
+      .select(getTableColumns(pushSubscriptions))
+      .from(pushSubscriptions)
+      .innerJoin(userRoles, eq(userRoles.usersId, pushSubscriptions.userId))
+      .innerJoin(role, eq(role.id, userRoles.roleId))
+      .where(and(eq(role.roleName, RoleName.Member), ne(pushSubscriptions.userId, notIncludedUser)));
 };
 
 export const getSubscriptionByUserId = async (userId: string) => {

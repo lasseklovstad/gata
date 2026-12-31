@@ -19,6 +19,7 @@ import {
 import { RoleName } from "~/utils/roleUtils";
 
 import { getRecentDocuments, getRecentNews } from "./report";
+import { getRecentRecaps } from "./yearlyRecap";
 
 /** Leaves out deleted events, and events only visible to their organizers and admins */
 const isVisibleTo = (userId: string) =>
@@ -198,7 +199,7 @@ const getRecentPhotos = async (userId: string, limit: number) => {
 
 export type Activity = Awaited<ReturnType<typeof getRecentActivity>>[number];
 
-/** News, documents, and posts, polls and photos from all events the user can see, newest first */
+/** News, documents, yearly recaps, and posts, polls and photos from all events the user can see, newest first */
 export const getRecentActivity = async (userId: string, limit = 20) => {
    const activities = await Promise.all([
       getRecentPosts(userId, limit),
@@ -206,6 +207,7 @@ export const getRecentActivity = async (userId: string, limit = 20) => {
       getRecentPhotos(userId, limit),
       getRecentNews(limit),
       getRecentDocuments(limit),
+      getRecentRecaps(limit),
    ]);
    return activities
       .flat()

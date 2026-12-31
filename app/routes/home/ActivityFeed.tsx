@@ -1,4 +1,4 @@
-import { FileText, Image, Newspaper, Vote } from "lucide-react";
+import { FileText, Image, Newspaper, PartyPopper, Vote } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { href, Link } from "react-router";
@@ -71,6 +71,19 @@ const ActivityItem = ({ activity }: { activity: Activity }) => {
             dateTime={activity.dateTime}
          >
             <Typography className="wrap-break-word">{activity.title}</Typography>
+         </ActivityLink>
+      );
+   }
+   if (activity.type === "recap") {
+      return (
+         <ActivityLink
+            to={href("/recap/:year", { year: activity.id.toString() })}
+            icon={<PartyPopper />}
+            title={`Gata ${activity.id} er klar`}
+            source="Årsoppsummering"
+            dateTime={activity.dateTime}
+         >
+            <Typography>Se hva vi har gjort i året som gikk</Typography>
          </ActivityLink>
       );
    }
