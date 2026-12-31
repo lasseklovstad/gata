@@ -240,7 +240,7 @@ describe("events", () => {
       expect(pushes).toEqual([{ to: "kari", body: "⏰ I morgen kl. 18:00: Hyttetur", url: `/event/${eventId}` }]);
    });
 
-   it("reminds members who haven't answered 7 and 14 days after it was created, and 14 days before", async () => {
+   it("reminds members who haven't answered 7 and 14 days after it was created, and 14 and 2 days before", async () => {
       const kari = await createUser("kari");
       const ola = await createUser("ola");
       await createUser("per");
@@ -252,18 +252,24 @@ describe("events", () => {
          "2026-06-08": ["per"],
          "2026-06-15": ["per"],
          "2026-07-06": ["per"],
+         "2026-07-18": ["per"],
          "2026-07-19": ["kari"],
       });
    });
 
-   it("only asks for an answer 14 days before when it's unknown when the event was created", async () => {
+   it("only asks for an answer 14 and 2 days before when it's unknown when the event was created", async () => {
       await createEvent(await createUser("kari"), { createdAt: null, startDate: "2026-07-20" });
-      expect(await sendOnDays("2026-06-01", 55)).toEqual({ "2026-07-06": ["kari"] });
+      expect(await sendOnDays("2026-06-01", 55)).toEqual({ "2026-07-06": ["kari"], "2026-07-18": ["kari"] });
    });
 
    it("doesn't ask for an answer when the event is over", async () => {
-      await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate: "2026-06-10" });
-      expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-08": ["kari"] });
+      await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate: "2026-06-12" });
+      expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-08": ["kari"], "2026-06-10": ["kari"] });
+   });
+
+   it("asks for an answer when the event is created a few days before", async () => {
+      await createEvent(await createUser("kari"), { createdAt: noon("2026-06-01"), startDate: "2026-06-05" });
+      expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-03": ["kari"] });
    });
 
    it.each([
@@ -276,15 +282,15 @@ describe("events", () => {
       expect(pushes).toEqual([{ to: "kari", body, url: `/event/${eventId}` }]);
    });
 
-   it("asks for an answer at most three times when the event is moved", async () => {
+   it("asks for an answer at most four times when the event is moved", async () => {
       const eventId = await createEvent(await createUser("kari"), {
          createdAt: noon("2026-06-01"),
          startDate: "2026-07-20",
       });
-      expect(Object.keys(await sendOnDays("2026-06-01", 40))).toHaveLength(3);
+      expect(Object.keys(await sendOnDays("2026-06-01", 48))).toHaveLength(4);
 
       await updateEvent(eventId, { startDate: "2026-08-20" });
-      expect(await sendOnDays("2026-07-11", 45)).toEqual({});
+      expect(await sendOnDays("2026-07-19", 40)).toEqual({});
    });
 
    it("reminds participants again when the event is moved", async () => {
