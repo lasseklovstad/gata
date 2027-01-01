@@ -13,10 +13,10 @@ export const PushSubscription = () => {
          <FormItem name="pushSubscription" className="border p-2 flex justify-between items-center rounded">
             <div>
                <FormLabel className="flex gap-2 items-center">
-                  <Bell /> Push notifikasjoner
+                  <Bell /> Pushnotifikasjoner på denne enheten
                </FormLabel>
                <FormDescription>
-                  Gjelder hele Gata på denne enheten, f.eks. endringer i arrangementer du deltar på og nye meldinger
+                  Gjelder hele Gata, f.eks. endringer i arrangementer du deltar på og nye meldinger
                </FormDescription>
             </div>
             <FormControl

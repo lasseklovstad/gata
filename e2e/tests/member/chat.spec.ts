@@ -154,6 +154,25 @@ test("Should show when another member has read a message, without reloading", as
    await expect(memberChat.getMessage(message)).toContainText(`Lest av ${env.adminUsername}`);
 });
 
+test("Should turn off notifications from the chat, also on a device without push", async ({ memberPage }) => {
+   const bell = memberPage.getByRole("button", { name: "Innstillinger for notifikasjoner" });
+   const chatSwitch = memberPage.getByRole("switch", { name: "Notifikasjoner fra praten" });
+   const setNotifications = async (isOn: boolean) => {
+      const saved = memberPage.waitForResponse((response) => response.request().method() === "PUT");
+      await chatSwitch.setChecked(isOn);
+      await saved;
+      await ChatPage(memberPage).goto();
+      await bell.click();
+      await expect(chatSwitch).toBeChecked({ checked: isOn });
+   };
+   await ChatPage(memberPage).goto();
+   await bell.click();
+   await expect(memberPage.getByRole("switch", { name: "Pushnotifikasjoner på denne enheten" })).not.toBeChecked();
+
+   await setNotifications(false);
+   await setNotifications(true);
+});
+
 test("Should make the field taller for each line, and small again when the message is sent", async ({ memberPage }) => {
    const text = `Siste linje ${Date.now()}`;
    const chat = ChatPage(memberPage);
