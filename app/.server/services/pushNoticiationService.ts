@@ -33,6 +33,8 @@ const sendWithRetries = async (
          return await webpush.sendNotification(subscription, payload, {
             TTL: timeToLiveSeconds === undefined ? undefined : Math.max(0, timeToLiveSeconds - elapsedSeconds),
             timeout: 10_000,
+            // With the default, the push service can hold it back to save battery until something else wakes the phone
+            urgency: "high",
             headers: { "Content-Type": "application/json" },
             vapidDetails: {
                privateKey: process.env.PWA_PRIVATE_KEY,
