@@ -1,5 +1,4 @@
 import { captureException } from "@sentry/react-router";
-import { Bell, BellOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -18,22 +17,18 @@ import {
 } from "~/.server/db/chat";
 import { deleteMessageLike, insertMessageLike } from "~/.server/db/gataEvent";
 import { getMembersWithSubscription } from "~/.server/db/pushSubscriptions";
-import { updateUser } from "~/.server/db/user";
 import { CloudImageFullscreen } from "~/components/CloudImageFullscreen";
-import { NotificationSwitch } from "~/components/NotificationSwitch";
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogCloseButton, DialogHeading } from "~/components/ui/dialog";
 import { Typography } from "~/components/ui/typography";
 import type { RouteHandle } from "~/root";
 import { uploadedFileSchema } from "~/routes/event.$eventId.images/uploadFilesAction";
 import { getRequiredUser } from "~/utils/auth.server";
 import { getDateInNorway } from "~/utils/date.utils";
-import { useDialog } from "~/utils/dialogUtils";
 import { emitter } from "~/utils/events/emitter.server";
 import { useLiveLoader } from "~/utils/events/use-live-loader";
 import { badRequest } from "~/utils/responseUtils";
 import { RoleName } from "~/utils/roleUtils";
-import { likeMessageSchema, updateSubscribedSchema } from "~/utils/schemas/eventSchema";
+import { likeMessageSchema } from "~/utils/schemas/eventSchema";
 
 import type { Route } from "./+types/route";
 import { Composer } from "./Composer";
@@ -146,11 +141,6 @@ export const action = async ({ request }: Route.ActionArgs) => {
       }
       return { ok: true };
    }
-   if (intent === "updateSubscribed") {
-      const { subscribed } = updateSubscribedSchema.parse(formData);
-      await updateUser(loggedInUser.id, { chatUnsubscribed: !subscribed });
-      return { ok: true };
-   }
    throw badRequest("Ugyldig intent");
 };
 
@@ -159,7 +149,6 @@ export default function Chat({
 }: Route.ComponentProps) {
    useLiveLoader();
    const scrollRef = useRef<HTMLDivElement>(null);
-   const notificationDialog = useDialog({ defaultOpen: false });
    const [replyTo, setReplyTo] = useState<ChatMessage>();
    const [selectedMessageId, setSelectedMessageId] = useState<number>();
    const [fullscreenId, setFullscreenId] = useState<string>();
@@ -196,29 +185,7 @@ export default function Chat({
 
    return (
       <div className="flex h-full flex-col md:border-x">
-         <div className="flex items-center justify-between border-b px-4 py-2">
-            <div>
-               <Typography variant="h1" className="text-xl md:text-xl lg:text-xl">
-                  Prat
-               </Typography>
-               <Typography variant="mutedText">Bare for medlemmer</Typography>
-            </div>
-            <Button type="button" variant="ghost" size="icon" onClick={notificationDialog.open}>
-               {loggedInUser.chatUnsubscribed ? <BellOff /> : <Bell />}
-               <span className="sr-only">Innstillinger for notifikasjoner</span>
-            </Button>
-            <Dialog ref={notificationDialog.dialogRef}>
-               <DialogHeading>Notifikasjoner</DialogHeading>
-               <DialogCloseButton onClose={notificationDialog.close} />
-               <NotificationSwitch
-                  isSubscribed={!loggedInUser.chatUnsubscribed}
-                  showWithoutPush
-                  label="Notifikasjoner fra praten"
-                  description="Gjelder bare praten, ikke arrangementer. Du får fortsatt beskjed når noen tagger deg, selv om du skrur av."
-               />
-            </Dialog>
-         </div>
-
+         <h1 className="sr-only">Prat</h1>
          {/* Reversed, so it starts at the bottom and stays there when messages are added and images load */}
          <div
             ref={scrollRef}

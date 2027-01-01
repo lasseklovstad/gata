@@ -50,7 +50,3 @@ export const likeImageSchema = zfd.formData({
    cloudId: zfd.text(z.string().trim().min(1)),
    type: z.enum(likeTypes),
 });
-
-export const updateSubscribedSchema = zfd.formData({
-   subscribed: zfd.checkbox(),
-});

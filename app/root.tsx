@@ -172,17 +172,21 @@ export const action = async ({ request }: Route.ActionArgs) => {
          return transformErrorResponse(formResult.error);
       }
       const form = formResult.data;
+      // The switch is only shown to members
+      const chatUnsubscribed = isMember(loggedInUser) ? !form.chatSubscription : undefined;
       if (form.picture) {
          await updateUser(loggedInUser.id, {
             name: form.name,
             picture: form.picture,
             originalPicture: form.originalPicture,
             subscribe: form.emailSubscription,
+            chatUnsubscribed,
          });
       } else {
          await updateUser(loggedInUser.id, {
             name: form.name,
             subscribe: form.emailSubscription,
+            chatUnsubscribed,
          });
       }
       return { ok: true };

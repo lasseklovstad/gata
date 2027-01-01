@@ -1,12 +1,14 @@
 import { createECDH, randomBytes } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import webpush from "web-push";
 
 import { db } from "db/config.server";
-import { loader as rootLoader } from "~/root";
+import { role } from "db/schema";
+import { action as rootAction, loader as rootLoader } from "~/root";
 import { loader as tokenLoader } from "~/routes/api.sas-token";
 import { action, loader } from "~/routes/chat._index/route";
 import { loader as streamLoader } from "~/routes/chat.stream";
@@ -17,6 +19,7 @@ import { RoleName } from "~/utils/roleUtils";
 import { insertChatMessage } from "../db/chat";
 import { insertEvent, insertEventMessage, insertEventMessageReply } from "../db/gataEvent";
 import { insertPushSubscription } from "../db/pushSubscriptions";
+import { insertRole } from "../db/role";
 import { insertOrUpdateExternalUser, insertUser } from "../db/user";
 
 let pushed: string[] = [];
@@ -90,7 +93,14 @@ const write = async (name: string, message: string, fields: Record<string, strin
    return (await load(name)).messages.at(-1)!;
 };
 
-const turnOffNotifications = (name: string) => submit(name, { intent: "updateSubscribed" }, "PUT");
+const saveProfile = async (name: string, fields: Record<string, string> = {}) => {
+   // The browser sends an empty picture when no new one is chosen
+   const body = new URLSearchParams({ intent: "updateProfile", name, picture: "", ...fields });
+   const request = await createRequest(name, "/", { method: "PUT", body });
+   return await rootAction({ request, params: {} } as Parameters<typeof rootAction>[0]);
+};
+
+const turnOffNotifications = (name: string) => saveProfile(name);
 
 /** Who got a push notification since the last time */
 const takePushed = () => pushed.splice(0).sort();
@@ -124,7 +134,19 @@ describe("notifications about the chat", () => {
       await addMember("kari");
       await addMember("ola");
       await turnOffNotifications("ola");
-      await submit("ola", { intent: "updateSubscribed", subscribed: "on" }, "PUT");
+      await saveProfile("ola", { chatSubscription: "on" });
+
+      await write("kari", "Hei alle");
+
+      expect(takePushed()).toEqual(["ola"]);
+   });
+
+   it("are on for a new member who saved their profile before they became one", async () => {
+      await addMember("kari");
+      const ola = await addUser("ola");
+      await saveProfile("ola");
+      const memberRole = await db.query.role.findFirst({ where: eq(role.roleName, RoleName.Member) });
+      await insertRole(memberRole!.id, ola);
 
       await write("kari", "Hei alle");
 
