@@ -1,6 +1,5 @@
 import { captureException } from "@sentry/react-router";
 
-import { sendPushLostEmails } from "./pushLostEmail";
 import { sendContingentReminders } from "../data-layer/contingent";
 import { sendDailyReminders } from "../data-layer/reminder";
 import { publishLastYearsRecap } from "../data-layer/yearlyRecap";
@@ -24,6 +23,5 @@ export const startReminderSchedule = () => {
    void run(publishLastYearsRecap);
    void run(sendDailyReminders);
    void run(sendContingentReminders);
-   void run(sendPushLostEmails);
    setTimeout(startReminderSchedule, CHECK_INTERVAL - (Date.now() % CHECK_INTERVAL));
 };

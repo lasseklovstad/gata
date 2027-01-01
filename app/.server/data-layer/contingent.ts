@@ -5,7 +5,6 @@ import { href } from "react-router";
 import type { PushSubscription } from "web-push";
 
 import { getDateInNorway, getHourInNorway, getSecondsUntilMidnightInNorway } from "~/utils/date.utils";
-import { getAppOriginForJobs } from "~/utils/env.server";
 
 import { claimContingentReminders, getContingentInfo, releaseContingentReminders } from "../db/contigent";
 import { getSubscriptionByUserId } from "../db/pushSubscriptions";
@@ -59,7 +58,7 @@ const sendPushReminders = async (users: NotPaidUser[], year: string, now: Date, 
 const sendEmailReminders = async (users: NotPaidUser[], year: string, today: string) => {
    if (!(await claimContingentReminders(today, "email"))) return;
    const { size, bank } = getContingentInfo();
-   const origin = getAppOriginForJobs();
+   const origin = process.env.APP_ORIGIN ?? "https://gataersamla.no";
    const emails = users.map((user) => {
       const url = `${origin}${href("/member/:memberId", { memberId: user.id })}`;
       return {

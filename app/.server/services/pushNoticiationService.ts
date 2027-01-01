@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import webpush, { WebPushError, type PushSubscription } from "web-push";
 
-import { removeLostSubscription } from "../db/pushSubscriptions";
+import { deletePushSubscription } from "../db/pushSubscriptions";
 
 type SendOptions = {
    /** How long the push service keeps trying if the device is offline. The default is four weeks. */
@@ -50,7 +50,6 @@ const sendWithRetries = async (
 };
 
 /**
- * Users who lose push on their last device are emailed later by the reminder schedule.
  * @returns the errors from the subscriptions that couldn't be reached, except those that no longer exist, and whether
  * the same notification can be sent again later without anyone getting it twice
  */
@@ -68,7 +67,7 @@ export const sendPushNotification = async (
          } catch (error) {
             console.log(error);
             if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
-               removeLostSubscription(error.endpoint);
+               await deletePushSubscription(error.endpoint);
             } else {
                errors.push(error);
             }

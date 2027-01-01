@@ -32,7 +32,7 @@ import {
    updateExternalUserLastSeen,
    updateUser,
 } from "./.server/db/user";
-import { PushLostDialog } from "./components/PushLostDialog";
+import { AskForPushDialog } from "./components/AskForPushDialog";
 import { PushSubscriptionProvider } from "./components/PushSubscriptionContext";
 import { ResponsiveAppBar } from "./components/ResponsiveAppBar/ResponsiveAppBar";
 import { Button } from "./components/ui/button";
@@ -196,8 +196,8 @@ export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpo
    }, [userId]);
 
    return (
-      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints} userId={userId}>
-         <PushLostDialog />
+      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints}>
+         {userId ? <AskForPushDialog /> : null}
          <div className="flex flex-col min-h-lvh">
             <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />
             <main className="mb-8 max-w-[1000px] w-full me-auto ms-auto px-4">

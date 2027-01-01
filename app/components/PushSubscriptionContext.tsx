@@ -1,29 +1,18 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { href, useFetcher } from "react-router";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useFetcher } from "react-router";
 
 import type { action } from "~/routes/subscribe";
-import { getLostEndpoint, getPushDevice, savePushDevice } from "~/utils/pushLost";
-
-const TURN_ON_FAILED = "Kunne ikke skru på notifikasjoner";
 
 const pushSubscriptionContext = createContext<PushSubscriptionContext | undefined>(undefined);
 
-type PushError = { title: string; description: string };
-
 type PushSubscriptionContext = {
-   subscription: PushSubscription | null;
-   /** Set when push has stopped working on this device. A new loss has a new id */
-   pushLostId: string | null;
-   error: PushError | null;
+   /** If the user has push on this device. Undefined until the browser has answered, or if it doesn't support push */
+   isOn: boolean | undefined;
+   error: string;
    isSubscribing: boolean;
-   subscribe: () => Promise<void>;
+   /** @returns if push was turned on */
+   subscribe: () => Promise<boolean>;
    unsubscribe: () => Promise<void>;
-};
-
-/** Registers again in case it failed when the page loaded. Otherwise, `ready` would never answer */
-const getServiceWorker = async () => {
-   await navigator.serviceWorker.register("/sw.js");
-   return navigator.serviceWorker.ready;
 };
 
 /** On iPhone, only the app on the home screen has push */
@@ -34,72 +23,48 @@ type Props = {
    pwaPublicKey: string;
    /** The logged in user's devices with push, according to the server */
    pushEndpoints: string[];
-   /** Undefined when logged out */
-   userId: string | undefined;
 };
 
-export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints, userId }: Props) => {
-   // Undefined until the browser has answered
+export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints }: Props) => {
    const [subscription, setSubscription] = useState<PushSubscription | null>();
-   const [error, setError] = useState<PushError | null>(null);
+   const [error, setError] = useState("");
    const [isSubscribing, setIsSubscribing] = useState(false);
-   const isSubscribingRef = useRef(false);
-   const endpoint = subscription?.endpoint;
-   // Otherwise, it no longer works or belongs to someone else who uses the browser
-   const isOn = endpoint !== undefined && pushEndpoints.includes(endpoint);
-   const pushLostId =
-      userId === undefined || subscription === undefined
-         ? null
-         : getLostEndpoint({
-              userId,
-              browserEndpoint: endpoint ?? null,
-              serverEndpoints: pushEndpoints,
-              device: getPushDevice(),
-           });
+   // The browser can keep a subscription that the server has removed because it no longer works
+   const isOn = subscription
+      ? pushEndpoints.includes(subscription.endpoint)
+      : subscription === null
+        ? false
+        : undefined;
 
    const fetcher = useFetcher<typeof action>();
 
    useEffect(() => {
       if (isPushSupported()) {
-         void navigator.serviceWorker.ready.then(async (registration) => {
-            await registration.pushManager.getSubscription().then((sub) => {
-               setSubscription(sub);
-            });
+         void navigator.serviceWorker.ready.then(async ({ pushManager }) => {
+            setSubscription(await pushManager.getSubscription());
          });
       } else {
-         setError({
-            title: TURN_ON_FAILED,
-            description:
-               "Din nettleser støtter ikke pushnotifikasjoner. Prøv å oppdatere til nyeste versjon av nettleseren. Hvis du bruker Iphone må du legge til nettsiden til Hjem-skjerm for å kunne bruke pushnotifkasjoner og påse at du har nyeste versjon av iOS. Spør Lasse...",
-         });
+         setError(
+            "Din nettleser støtter ikke pushnotifikasjoner. Prøv å oppdatere til nyeste versjon av nettleseren. Hvis du bruker Iphone må du legge til nettsiden til Hjem-skjerm for å kunne bruke pushnotifkasjoner og påse at du har nyeste versjon av iOS. Spør Lasse..."
+         );
       }
    }, []);
 
-   useEffect(() => {
-      if (userId && endpoint && isOn) savePushDevice({ userId, endpoint });
-   }, [userId, endpoint, isOn]);
-
    const subscribe = async () => {
       // Keeps the message about what to do instead
-      if (!isPushSupported()) return;
-      // Two at once would unsubscribe each other. A ref, since a second click can come before the next render
-      if (isSubscribingRef.current) return;
-      isSubscribingRef.current = true;
-      setError(null);
+      if (!isPushSupported()) return false;
+      setError("");
       setIsSubscribing(true);
       try {
          // First, since Safari and Firefox only ask right after a click
-         const permission = await Notification.requestPermission();
-         if (permission !== "granted") {
-            setError({
-               title: TURN_ON_FAILED,
-               description:
-                  "Det ser ut som du må resette instillinger for tillatelser for denne nettsiden. Du har ikke gitt tillatelse til notifikasjoner.",
-            });
-            return;
+         if ((await Notification.requestPermission()) !== "granted") {
+            setError(
+               "Du har ikke gitt tillatelse til notifikasjoner. Får du ikke spørsmål om det, må du tillate dem i innstillingene på enheten."
+            );
+            return false;
          }
-         const { pushManager } = await getServiceWorker();
-         // The browser can keep a subscription that no longer works, and would return the same one again
+         const { pushManager } = await navigator.serviceWorker.ready;
+         // Otherwise, the browser could return an old subscription that no longer works
          await (await pushManager.getSubscription())?.unsubscribe();
          const newSubscription = await pushManager.subscribe({
             userVisibleOnly: true,
@@ -112,61 +77,35 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints
             method: "POST",
          });
          setSubscription(newSubscription);
+         return true;
       } catch (error) {
-         setError({
-            title: TURN_ON_FAILED,
-            description: `Last siden på nytt og prøv igjen. ${error instanceof Error ? error.message : String(error)}`,
-         });
+         setError(`Last siden på nytt og prøv igjen. ${String(error)}`);
+         return false;
       } finally {
-         isSubscribingRef.current = false;
          setIsSubscribing(false);
       }
    };
 
    const unsubscribe = async () => {
-      if (!subscription || !userId) return;
-      setError(null);
-      // First, so the user isn't asked to turn push on again if the page closes before we're done
-      savePushDevice({ userId, endpoint: null });
-      const response = await fetch(href("/subscribe"), {
-         method: "DELETE",
-         headers: { "Content-Type": "application/json" },
-         body: JSON.stringify(subscription),
-         redirect: "manual",
-      }).catch((error: unknown) => {
-         console.error("Failed to turn off push: ", error);
-      });
-      if (!response?.ok) {
-         savePushDevice({ userId, endpoint: subscription.endpoint });
-         if (response?.type === "opaqueredirect") {
-            // The session has expired
-            window.location.assign(href("/login"));
-            return;
-         }
-         setError({
-            title: "Kunne ikke skru av notifikasjoner",
-            description: "Sjekk at du har nett, og prøv igjen.",
+      if (!subscription) return;
+      await subscription
+         .unsubscribe()
+         .then(async () => {
+            setSubscription(null);
+            await fetcher.submit(JSON.stringify(subscription), {
+               action: "/subscribe",
+               encType: "application/json",
+               preventScrollReset: true,
+               method: "DELETE",
+            });
+         })
+         .catch((error) => {
+            console.error("Failed to unsubscribe the user: ", error);
          });
-         return;
-      }
-      setSubscription(null);
-      // Push is off even if this fails, since the server no longer sends anything here
-      await subscription.unsubscribe().catch((error: unknown) => {
-         console.error("Failed to unsubscribe the browser: ", error);
-      });
    };
 
    return (
-      <pushSubscriptionContext.Provider
-         value={{
-            subscription: isOn ? (subscription ?? null) : null,
-            pushLostId,
-            error,
-            isSubscribing,
-            subscribe,
-            unsubscribe,
-         }}
-      >
+      <pushSubscriptionContext.Provider value={{ isOn, error, isSubscribing, subscribe, unsubscribe }}>
          {children}
       </pushSubscriptionContext.Provider>
    );

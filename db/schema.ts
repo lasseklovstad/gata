@@ -86,19 +86,6 @@ export const pushSubscriptions = sqliteTable("push_subscriptions", {
 
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 
-/**
- * Users who lost push or turned it off. Removed once they turn it on again.
- * Kept apart from gata_user, because users are sent to the browser of other users.
- */
-export const pushStatus = sqliteTable("push_status", {
-   userId: text("user_id")
-      .primaryKey()
-      .references(() => user.id, { onDelete: "cascade" }),
-   /** When push stopped working on the user's last device. Empty if they turned push off themselves */
-   lostAt: timestamp("lost_at"),
-   lostEmailedAt: timestamp("lost_emailed_at"),
-});
-
 export const responsibilityNote = sqliteTable("responsibility_note", {
    id: text("id")
       .primaryKey()

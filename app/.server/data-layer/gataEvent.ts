@@ -1,7 +1,8 @@
 import type { PushSubscription } from "web-push";
+import { z } from "zod";
 
 import { formatLongDate } from "~/utils/date.utils";
-import { escapeHtml, isValidEmail } from "~/utils/emailUtils";
+import { escapeHtml } from "~/utils/emailUtils";
 import type { EventSchema } from "~/utils/schemas/eventSchema";
 
 import { getEvent, getEventParticipant, insertEvent, updateEvent, updateIsUserParticipating } from "../db/gataEvent";
@@ -92,7 +93,9 @@ const notifyNewEvent = async (loggedInUser: User, event: NewEvent, origin: strin
 
 const emailNewEvent = async (loggedInUser: User, { id, title, startDate, startTime }: NewEvent, origin: string) => {
    // One invalid address could make Resend refuse the emails to everyone
-   const users = (await getSubscribedUsersWithoutPush(loggedInUser.id)).filter(({ email }) => isValidEmail(email));
+   const users = (await getSubscribedUsersWithoutPush(loggedInUser.id)).filter(
+      ({ email }) => z.string().email().safeParse(email).success
+   );
    const subject = `Nytt arrangement: ${title}`;
    const html = `
       <h1>${escapeHtml(title)}</h1>
