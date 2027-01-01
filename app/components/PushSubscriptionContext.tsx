@@ -29,12 +29,14 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints
    const [subscription, setSubscription] = useState<PushSubscription | null>();
    const [error, setError] = useState("");
    const [isSubscribing, setIsSubscribing] = useState(false);
-   // The browser can keep a subscription that the server has removed because it no longer works
-   const isOn = subscription
-      ? pushEndpoints.includes(subscription.endpoint)
-      : subscription === null
-        ? false
-        : undefined;
+   // The browser can keep a subscription that the server has removed because it no longer works, or that the user has
+   // blocked in the settings on the device
+   const isOn =
+      subscription === undefined
+         ? undefined
+         : subscription !== null &&
+           Notification.permission === "granted" &&
+           pushEndpoints.includes(subscription.endpoint);
 
    const fetcher = useFetcher<typeof action>();
 
@@ -63,6 +65,8 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints
             );
             return false;
          }
+         // Fails if it can't be registered. Otherwise, `ready` would never answer
+         await navigator.serviceWorker.register("/sw.js");
          const { pushManager } = await navigator.serviceWorker.ready;
          // Otherwise, the browser could return an old subscription that no longer works
          await (await pushManager.getSubscription())?.unsubscribe();
