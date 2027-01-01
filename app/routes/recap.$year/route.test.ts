@@ -20,10 +20,12 @@ import { RoleName } from "~/utils/roleUtils";
 import { loader } from "./route";
 
 let notified: string[] = [];
+let urgencies: (string | null)[] = [];
 
 const server = setupServer(
-   http.post<{ name: string }>("https://push.example.com/:name", ({ params }) => {
+   http.post<{ name: string }>("https://push.example.com/:name", ({ params, request }) => {
       notified.push(params.name);
+      urgencies.push(request.headers.get("Urgency"));
       return new HttpResponse(null, { status: 201 });
    })
 );
@@ -36,6 +38,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
    notified = [];
+   urgencies = [];
 });
 afterAll(() => server.close());
 
@@ -89,6 +92,12 @@ describe("publishing the recap of last year on New Year's Day", () => {
       expect(notified).toEqual([]);
       await publishLastYearsRecap(new Date("2027-01-01T19:59:00Z"));
       expect(notified).toEqual(["kari"]);
+   });
+
+   it("asks the push service to deliver right away, also to idle phones", async () => {
+      await addUser("kari", [RoleName.Member]);
+      await publishLastYearsRecap(new Date("2027-01-01T08:00:00Z"));
+      expect(urgencies).toEqual(["high"]);
    });
 
    it("tries again when the push service is temporarily down", async () => {

@@ -48,7 +48,8 @@ export const publishLastYearsRecap = async (now: Date, retryDelays = RETRY_DELAY
    const { errors, canSendAgain } = await sendPushNotification(
       subscriptions.map((s) => s.subscription as PushSubscription),
       {
-         body: `🎉 Gata ${year} er klar! Se hva vi har gjort i året som gikk`,
+         title: `🎉 Gata ${year} er klar!`,
+         body: "Se hva vi har gjort i året som gikk",
          data: { url: href("/recap/:year", { year: year.toString() }) },
          icon: "/logo192.png",
       },
