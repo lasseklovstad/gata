@@ -38,14 +38,18 @@ test.describe("Gata event", () => {
       // The event has no date yet
       await expect(eventPage.linkAddToCalendar).toBeHidden();
 
+      const nextYear = new Date().getFullYear() + 1;
       // Edit event and cancel should reset form
       await eventPage.openMenu("Rediger");
-      await eventFormPage.fillForm({ title: "Saft123", description: "Jallaballa" });
+      await eventFormPage.fillForm({
+         title: "Saft123",
+         description: "Jallaballa",
+         startDate: new Date(nextYear, 5, 5),
+         endDate: new Date(nextYear, 5, 7),
+      });
       await eventFormPage.cancel();
       await eventPage.openMenu("Rediger");
       await eventFormPage.verifyForm(event);
-      const today = new Date();
-      const nextYear = today.getFullYear() + 1;
       // Fill out form for real
       const startDate = new Date(nextYear, 5, 1);
       const newEvent = {

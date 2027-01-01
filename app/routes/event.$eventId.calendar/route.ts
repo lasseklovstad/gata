@@ -1,7 +1,7 @@
 import { href } from "react-router";
 import { z } from "zod";
 
-import { getEvent } from "~/.server/db/gataEvent";
+import { getRequiredVisibleEvent } from "~/.server/db/eventOverview";
 import { getRequiredUser } from "~/utils/auth.server";
 import { createCalendarFile } from "~/utils/calendarUtils";
 import { getAppOrigin } from "~/utils/env.server";
@@ -9,9 +9,12 @@ import { getAppOrigin } from "~/utils/env.server";
 import type { Route } from "./+types/route";
 
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
-   await getRequiredUser(request);
+   const loggedInUser = await getRequiredUser(request);
    const eventId = z.coerce.number().parse(params.eventId);
-   const { id, title, description, startDate, startTime, endDate } = await getEvent(eventId);
+   const { id, title, description, startDate, startTime, endDate } = await getRequiredVisibleEvent(
+      eventId,
+      loggedInUser.id
+   );
    if (!startDate) {
       throw new Response("Arrangementet har ingen dato enda", { status: 404 });
    }

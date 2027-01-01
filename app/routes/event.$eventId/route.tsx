@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 
 import { updateEventAndNotify, updateParticipatingAndNotify } from "~/.server/data-layer/gataEvent";
+import { getRequiredVisibleEvent } from "~/.server/db/eventOverview";
 import {
    deleteEvent,
    deleteImageLike,
@@ -42,8 +43,8 @@ export const meta = ({ data }: Route.MetaArgs) => {
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
    const loggedInUser = await getRequiredUser(request);
    const eventId = z.coerce.number().parse(params.eventId);
-   const [event, users, numberOfImages, eventParticipants, coverImage] = await Promise.all([
-      getEvent(eventId),
+   const event = await getRequiredVisibleEvent(eventId, loggedInUser.id);
+   const [users, numberOfImages, eventParticipants, coverImage] = await Promise.all([
       getUsers(),
       getNumberOfImages(eventId),
       getEventParticipants(eventId),

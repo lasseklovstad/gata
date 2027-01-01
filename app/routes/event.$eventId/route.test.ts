@@ -1,18 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { getEvent, getEventParticipant, insertEvent, updateOrganizers } from "~/.server/db/gataEvent";
+import { deleteEvent, getEvent, getEventParticipant, insertEvent, updateOrganizers } from "~/.server/db/gataEvent";
 import { insertOrUpdateExternalUser, insertUser } from "~/.server/db/user";
 import { sessionStorage } from "~/utils/auth.server";
 import { RoleName } from "~/utils/roleUtils";
 
-import { action } from "./route";
+import { action, loader } from "./route";
+
+const logIn = async (name: string) => {
+   const session = await sessionStorage.getSession();
+   session.set("user", { id: name, email: `${name}@example.com`, name, photo: undefined });
+   return { Cookie: (await sessionStorage.commitSession(session)).split(";")[0] };
+};
+
+const open = async (name: string, eventId: number) => {
+   const request = new Request(`http://localhost/event/${eventId}`, { headers: await logIn(name) });
+   return loader({ request, params: { eventId: String(eventId) } } as Parameters<typeof loader>[0]);
+};
 
 const submit = async (eventId: number, fields: Record<string, string>) => {
-   const session = await sessionStorage.getSession();
-   session.set("user", { id: "kari", email: "kari@example.com", name: "kari", photo: undefined });
    const request = new Request(`http://localhost/event/${eventId}`, {
       method: "PUT",
-      headers: { Cookie: (await sessionStorage.commitSession(session)).split(";")[0] },
+      headers: await logIn("kari"),
       body: new URLSearchParams(fields),
    });
    return action({ request, params: { eventId: String(eventId) } } as Parameters<typeof action>[0]);
@@ -73,6 +82,27 @@ it("keeps notifications off when an answer is saved", async () => {
 
    await answer(eventId, { status: "going" });
    expect(await getEventParticipant(eventId, userId)).toMatchObject({ isParticipating: true, unsubscribed: true });
+});
+
+it("only opens a hidden event for its organizers", async () => {
+   const { userId } = await createMemberAndEvent();
+   const eventId = await insertEvent({
+      title: "Overraskelse",
+      description: "",
+      createdBy: userId,
+      visibility: "event-organizers",
+   });
+   await insertOrUpdateExternalUser({ id: "ola", email: "ola@example.com", name: "ola", photo: undefined });
+   await insertUser("ola", RoleName.Member);
+
+   expect(await open("kari", eventId)).toMatchObject({ event: { title: "Overraskelse" } });
+   await expect(open("ola", eventId)).rejects.toMatchObject({ status: 404 });
+});
+
+it("doesn't open a deleted event", async () => {
+   const { eventId } = await createMemberAndEvent();
+   await deleteEvent(eventId);
+   await expect(open("kari", eventId)).rejects.toMatchObject({ status: 404 });
 });
 
 describe("end date", () => {

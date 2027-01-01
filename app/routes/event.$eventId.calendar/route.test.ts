@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { insertEvent } from "~/.server/db/gataEvent";
+import { deleteEvent, insertEvent } from "~/.server/db/gataEvent";
 import { insertOrUpdateExternalUser, insertUser } from "~/.server/db/user";
 import { sessionStorage } from "~/utils/auth.server";
 import { RoleName } from "~/utils/roleUtils";
@@ -18,11 +18,15 @@ const createEvent = async (values: Partial<Parameters<typeof insertEvent>[0]>) =
    return insertEvent({ title: "Hyttetur", description: "", createdBy: userId, ...values });
 };
 
+const loadAs = async (name: string, eventId: number) => {
+   const session = await sessionStorage.getSession();
+   session.set("user", { id: name, email: `${name}@example.com`, name, photo: undefined });
+   return load(eventId, { Cookie: (await sessionStorage.commitSession(session)).split(";")[0] });
+};
+
 const download = async (values: Partial<Parameters<typeof insertEvent>[0]>) => {
    const eventId = await createEvent(values);
-   const session = await sessionStorage.getSession();
-   session.set("user", { id: "kari", email: "kari@example.com", name: "kari", photo: undefined });
-   const response = await load(eventId, { Cookie: (await sessionStorage.commitSession(session)).split(";")[0] });
+   const response = await loadAs("kari", eventId);
    const file = await response.text();
    return { eventId, file, lines: file.replaceAll("\r\n ", "").split("\r\n") };
 };
@@ -78,6 +82,21 @@ it("splits long lines without breaking up letters", async () => {
 
 it("is not found for an event without a date", async () => {
    await expect(download({ startDate: null })).rejects.toMatchObject({ status: 404 });
+});
+
+it("is only found by organizers when the event is hidden from others", async () => {
+   const eventId = await createEvent({ startDate: "2026-07-15", visibility: "event-organizers" });
+   await insertOrUpdateExternalUser({ id: "ola", email: "ola@example.com", name: "ola", photo: undefined });
+   await insertUser("ola", RoleName.Member);
+
+   expect(await loadAs("kari", eventId)).toMatchObject({ status: 200 });
+   await expect(loadAs("ola", eventId)).rejects.toMatchObject({ status: 404 });
+});
+
+it("is not found for a deleted event", async () => {
+   const eventId = await createEvent({ startDate: "2026-07-15" });
+   await deleteEvent(eventId);
+   await expect(loadAs("kari", eventId)).rejects.toMatchObject({ status: 404 });
 });
 
 it("requires login", async () => {

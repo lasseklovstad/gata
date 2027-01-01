@@ -18,6 +18,7 @@ import {
 } from "db/schema";
 import { RoleName } from "~/utils/roleUtils";
 
+import { getEvent } from "./gataEvent";
 import { getRecentDocuments, getRecentNews } from "./report";
 import { getRecentRecaps } from "./yearlyRecap";
 
@@ -45,6 +46,18 @@ export const isVisibleTo = (userId: string | typeof user.id) =>
          )
       )
    );
+
+/** Responds with 404 when the event is missing, deleted or hidden from the user */
+export const getRequiredVisibleEvent = async (eventId: number, userId: string) => {
+   const visibleEvents = await db
+      .select({ id: gataEvent.id })
+      .from(gataEvent)
+      .where(and(eq(gataEvent.id, eventId), isVisibleTo(userId)));
+   if (visibleEvents.length === 0) {
+      throw new Response("Fant ikke arrangementet", { status: 404 });
+   }
+   return await getEvent(eventId);
+};
 
 const eventColumns = {
    id: gataEvent.id,
