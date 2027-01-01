@@ -147,7 +147,7 @@ export const MessageBubble = ({
                   />
                ) : null}
                {isSelected ? (
-                  <Typography variant="mutedText" className="px-3 text-xs">
+                  <Typography variant="mutedText" className={cn("px-3 text-xs", isMine && "text-right")}>
                      {formatDateTime(message.dateTime)}
                      {" · "}
                      {readBy.length > 0 ? getReadByText(readBy) : "Ikke lest av andre enda"}
