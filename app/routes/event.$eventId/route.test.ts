@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { getEventParticipant, insertEvent } from "~/.server/db/gataEvent";
+import { getEvent, getEventParticipant, insertEvent, updateOrganizers } from "~/.server/db/gataEvent";
 import { insertOrUpdateExternalUser, insertUser } from "~/.server/db/user";
 import { sessionStorage } from "~/utils/auth.server";
 import { RoleName } from "~/utils/roleUtils";
@@ -73,4 +73,33 @@ it("keeps notifications off when an answer is saved", async () => {
 
    await answer(eventId, { status: "going" });
    expect(await getEventParticipant(eventId, userId)).toMatchObject({ isParticipating: true, unsubscribed: true });
+});
+
+describe("end date", () => {
+   const update = (eventId: number, dates: { startDate?: string; endDate?: string }) =>
+      submit(eventId, { intent: "updateEvent", title: "Hyttetur", visibility: "everyone", ...dates });
+
+   const createOwnEvent = async () => {
+      const { userId, eventId } = await createMemberAndEvent();
+      await updateOrganizers(eventId, [userId]);
+      return eventId;
+   };
+
+   it("can be added and removed", async () => {
+      const eventId = await createOwnEvent();
+      await update(eventId, { startDate: "2027-06-04", endDate: "2027-06-06" });
+      expect(await getEvent(eventId)).toMatchObject({ startDate: "2027-06-04", endDate: "2027-06-06" });
+
+      await update(eventId, { startDate: "2027-06-04", endDate: "" });
+      expect(await getEvent(eventId)).toMatchObject({ startDate: "2027-06-04", endDate: null });
+   });
+
+   it.each([
+      ["before the start date", { startDate: "2027-06-04", endDate: "2027-06-03" }],
+      ["without a start date", { endDate: "2027-06-04" }],
+   ])("is refused %s", async (_, dates) => {
+      const eventId = await createOwnEvent();
+      expect(await update(eventId, dates)).toMatchObject({ ok: false, errors: [{ path: ["endDate"] }] });
+      expect(await getEvent(eventId)).toMatchObject({ startDate: null, endDate: null });
+   });
 });

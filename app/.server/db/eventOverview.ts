@@ -51,14 +51,17 @@ const eventColumns = {
    title: gataEvent.title,
    startDate: gataEvent.startDate,
    startTime: gataEvent.startTime,
+   endDate: gataEvent.endDate,
 };
 
-/** Events from today and on, the next one first */
+const lastDate = sql`coalesce(${gataEvent.endDate}, ${gataEvent.startDate})`;
+
+/** Events that are not over, the first to start first */
 export const getUpcomingEvents = async (userId: string, today: string) => {
    return await db
       .select({ ...eventColumns, startDate: sql<string>`${gataEvent.startDate}` })
       .from(gataEvent)
-      .where(and(isVisibleTo(userId), gte(gataEvent.startDate, today)))
+      .where(and(isVisibleTo(userId), gte(lastDate, today)))
       .orderBy(asc(gataEvent.startDate), sql`${gataEvent.startTime} asc nulls last`, asc(gataEvent.id));
 };
 
@@ -95,7 +98,7 @@ export const getPastEvents = async (userId: string, today: string) => {
          coverUrl: sql<string | null>`${cover}`,
       })
       .from(gataEvent)
-      .where(and(isVisibleTo(userId), lt(gataEvent.startDate, today)))
+      .where(and(isVisibleTo(userId), lt(lastDate, today)))
       .orderBy(desc(gataEvent.startDate), desc(gataEvent.id));
 };
 
