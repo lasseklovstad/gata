@@ -1,0 +1,143 @@
+import { expect } from "@playwright/test";
+
+import { ChatPage } from "../../pages/ChatPage";
+import { env } from "../../pages/Environment";
+import { testWithRoles as test } from "../../utils/fixtures";
+
+const isLoaded = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0;
+
+test("Should show messages, replies and reactions to other members without reloading", async ({
+   memberPage,
+   adminPage,
+}) => {
+   const message = `Noen som vil ta en øl? ${Date.now()}`;
+   const answer = `Ja, gjerne ${Date.now()}`;
+   const memberChat = ChatPage(memberPage);
+   const adminChat = ChatPage(adminPage);
+   await adminChat.goto();
+   await memberChat.goto();
+
+   await memberChat.send(message);
+   await expect(adminChat.getMessage(message).getByRole("img", { name: env.memberUsername })).toBeVisible();
+   await adminChat.react(message, "Hjerte");
+   await expect(memberChat.getMessage(message).getByRole("list", { name: "Reaksjoner" })).toContainText("1");
+
+   await adminChat.reply(message, answer);
+   // The reply quotes the message
+   await expect(memberChat.getMessage(answer).getByRole("link")).toContainText(message);
+});
+
+test("Should send pictures that other members can open in fullscreen", async ({ memberPage, adminPage }) => {
+   const text = `Bilder fra turen ${Date.now()}`;
+   const memberChat = ChatPage(memberPage);
+   const adminChat = ChatPage(adminPage);
+   await adminChat.goto();
+   await memberChat.goto();
+
+   await memberChat.pickImages(["public/apple-touch-icon.png", "public/favicon-96x96.png"]);
+   await memberPage.getByRole("button", { name: "Fjern favicon-96x96.png" }).click();
+   await expect(memberChat.selectedImages).toHaveCount(1);
+   await memberChat.send(text);
+   await expect(memberChat.selectedImages).toHaveCount(0);
+
+   const thumbnails = adminChat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" });
+   await expect(thumbnails).toHaveCount(1);
+   await expect.poll(() => thumbnails.locator("img").evaluate(isLoaded)).toBe(true);
+   await thumbnails.click();
+   await expect.poll(() => adminPage.getByRole("dialog").locator("img").evaluate(isLoaded)).toBe(true);
+});
+
+test("Should keep the message and pictures when the upload fails, so they can be sent again", async ({
+   memberPage,
+}) => {
+   const text = `Bilde med dårlig dekning ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.pickImages(["public/apple-touch-icon.png"]);
+   await chat.inputMessage.fill(text);
+   await memberPage.route("**/e2e-media/*", (route) => route.abort(), { times: 1 });
+
+   await chat.inputMessage.press("Enter");
+   await expect(memberPage.getByRole("alert")).toBeVisible();
+   await expect(chat.inputMessage).toHaveValue(text);
+   await expect(chat.selectedImages).toHaveCount(1);
+
+   await chat.inputMessage.press("Enter");
+   await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toBeVisible();
+});
+
+test("Should tag a member when choosing them with Enter, without sending the message", async ({
+   memberPage,
+   adminPage,
+}) => {
+   await adminPage.request.post("/subscribe", {
+      data: { endpoint: "http://localhost:9/push", keys: { p256dh: "x", auth: "x" } },
+   });
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+
+   await chat.inputMessage.pressSequentially("@admin");
+   await expect(memberPage.getByRole("option", { name: env.adminUsername })).toBeVisible();
+   await chat.inputMessage.press("Enter");
+   await expect(chat.inputMessage).toHaveValue(`@${env.adminUsername} `);
+
+   await adminPage.request.delete("/subscribe", { data: { endpoint: "http://localhost:9/push" } });
+});
+
+test("Should open at the newest message and go to an older one from a quote", async ({ memberPage }) => {
+   const first = `Første ${Date.now()}`;
+   const answer = `Svar ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.send(first);
+   const id = (await chat.getMessage(first).getAttribute("id"))!.replace("message-", "");
+   for (let i = 0; i < 20; i++) {
+      await memberPage.request.post("/chat?index", { form: { intent: "createMessage", message: `Melding ${i}` } });
+   }
+   await memberPage.request.post("/chat?index", {
+      form: { intent: "createMessage", message: answer, replyToId: id },
+   });
+
+   await chat.goto();
+   await expect(chat.getMessage(answer)).toBeInViewport();
+   await expect(memberPage.locator(`#message-${id}`)).not.toBeInViewport();
+
+   await chat.getMessage(answer).getByRole("link").click();
+   await expect(memberPage.locator(`#message-${id}`)).toBeInViewport();
+});
+
+test("Should show how many messages are unread until the chat is opened", async ({ memberPage, adminPage }) => {
+   const write = (message: string) =>
+      adminPage.request.post("/chat?index", { form: { intent: "createMessage", message } });
+   const chatLink = memberPage.getByRole("banner").getByRole("link", { name: "Prat" });
+   const waitUntilRead = () =>
+      memberPage.waitForResponse((response) => response.request().postData()?.includes("markAsRead") ?? false);
+   await write("Lest");
+   const readEarlier = waitUntilRead();
+   await memberPage.goto("/chat");
+   await readEarlier;
+   await memberPage.goto("/home");
+   await expect(chatLink).toHaveAccessibleName("Prat");
+
+   await write("Ulest 1");
+   await write("Ulest 2");
+   await memberPage.reload();
+   await expect(chatLink).toHaveAccessibleName("Prat 2 uleste meldinger");
+
+   const readFirst = waitUntilRead();
+   await chatLink.click();
+   await readFirst;
+   // Messages that arrive while the chat is open are also read
+   const readNext = waitUntilRead();
+   await write("Ulest 3");
+   await readNext;
+   await memberPage.goto("/home");
+   await expect(chatLink).toHaveAccessibleName("Prat");
+});
+
+test("Should not let someone who isn't a member read the chat", async ({ nonMemberPage }) => {
+   await nonMemberPage.goto("/chat");
+   // They are already logged in, so the login page sends them home
+   await expect(nonMemberPage).toHaveURL(/\/home$/);
+   await expect(ChatPage(nonMemberPage).heading).toBeHidden();
+});

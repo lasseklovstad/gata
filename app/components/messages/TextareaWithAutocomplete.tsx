@@ -12,6 +12,10 @@ type Props = {
    value: string;
    setValue: Dispatch<React.SetStateAction<string>>;
    inputProps: Partial<ComponentProps<typeof Textarea>>;
+   /** Return true to not add a new line */
+   onEnter?: () => boolean;
+   /** Where to show the people to tag */
+   optionsPlacement?: "caret" | "above";
 };
 
 export const TextareaWithAutocomplete = ({
@@ -19,6 +23,8 @@ export const TextareaWithAutocomplete = ({
    usersWithSubscription,
    value,
    inputProps: { name, ...inputProps },
+   onEnter,
+   optionsPlacement = "caret",
 }: Props) => {
    const ref = useRef<HTMLInputElement>(null);
    const [searchValue, setSearchValue] = useState("");
@@ -61,12 +67,17 @@ export const TextareaWithAutocomplete = ({
                value={value}
                ref={ref}
                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  const isWriting = !e.shiftKey && !e.nativeEvent.isComposing && filteredPeople.length === 0;
+                  if (e.key === "Enter" && isWriting && onEnter?.()) {
+                     e.preventDefault();
+                  } else if (e.key === "Enter") {
                      // Headless ui prevents this from happening
                      setValue(value + "\n");
                   }
                }}
                onChange={(event) => {
+                  // The one from the render is null until the second render, and then the first input would be lost
+                  const textarea = ref.current as unknown as HTMLTextAreaElement | null;
                   if (!textarea) return;
                   const trigger = getTrigger(textarea);
                   const searchValue = getSearchValue(textarea);
@@ -92,11 +103,15 @@ export const TextareaWithAutocomplete = ({
                <ComboboxOptions
                   static
                   className="border bg-popover rounded"
-                  anchor={{
-                     to: "bottom start",
-                     gap: `${caretCoordinates && rect ? caretCoordinates.top + caretCoordinates.height - rect.height : 0}px`,
-                     offset: `${caretCoordinates?.left ?? 0}px`,
-                  }}
+                  anchor={
+                     optionsPlacement === "above"
+                        ? { to: "top start", gap: "8px" }
+                        : {
+                             to: "bottom start",
+                             gap: `${caretCoordinates && rect ? caretCoordinates.top + caretCoordinates.height - rect.height : 0}px`,
+                             offset: `${caretCoordinates?.left ?? 0}px`,
+                          }
+                  }
                >
                   {filteredPeople.map((person) => (
                      <ComboboxOption

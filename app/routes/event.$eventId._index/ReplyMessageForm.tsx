@@ -2,11 +2,11 @@ import { Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { TextareaWithAutocomplete } from "~/components/messages/TextareaWithAutocomplete";
 import { Button } from "~/components/ui/button";
 import { FormControl, FormItem, FormLabel, FormMessage, FormProvider } from "~/components/ui/form";
 
 import type { action } from "./route";
-import { TextareaWithAutocomplete } from "./TextareaWithAutocomplete";
 
 type User = { id: string; name: string; picture: string };
 

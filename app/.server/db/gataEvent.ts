@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { db } from "db/config.server";
 import {
@@ -329,6 +329,24 @@ export const insertEventMessage = async (eventId: number, userId: string, messag
    const [{ messageId }] = await db.insert(messages).values({ userId, message }).returning({ messageId: messages.id });
    await db.insert(eventMessages).values({ messageId, eventId });
    return messageId;
+};
+
+/** Both posts and replies */
+export const isMessageInEvent = async (eventId: number, messageId: number) => {
+   const parents = db
+      .select({ id: messageReplies.messageId })
+      .from(messageReplies)
+      .where(eq(messageReplies.replyId, messageId));
+   const posts = await db
+      .select()
+      .from(eventMessages)
+      .where(
+         and(
+            eq(eventMessages.eventId, eventId),
+            or(eq(eventMessages.messageId, messageId), inArray(eventMessages.messageId, parents))
+         )
+      );
+   return posts.length > 0;
 };
 
 export const insertEventMessageReply = async (userId: string, messageId: number, reply: string) => {

@@ -1,0 +1,205 @@
+import { ImagePlus, Send, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useFetcher } from "react-router";
+
+import type { ChatMessage } from "~/.server/db/chat";
+import { TextareaWithAutocomplete } from "~/components/messages/TextareaWithAutocomplete";
+import { Button } from "~/components/ui/button";
+import { Typography } from "~/components/ui/typography";
+import { appendUploadedFiles, fetchTokens, uploadMediaFile } from "~/utils/file.client";
+
+import { getQuote } from "./quote";
+
+type Props = {
+   usersWithSubscription: { id: string; name: string; picture: string }[];
+   replyTo: ChatMessage | undefined;
+   onCancelReply: () => void;
+   onUploadError: (error: unknown) => void;
+};
+
+type Attachment = { file: File; previewUrl: string };
+
+const isMedia = ({ type }: File) => type.startsWith("image/") || type.startsWith("video/");
+
+const upload = async (files: File[]) => {
+   if (files.length === 0) return [];
+   const tokens = await fetchTokens({ numberOfFiles: files.length, chat: true });
+   return await Promise.all(files.map((file, index) => uploadMediaFile(file, tokens[index])));
+};
+
+export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUploadError }: Props) => {
+   const fetcher = useFetcher();
+   const fileInputRef = useRef<HTMLInputElement>(null);
+   const formRef = useRef<HTMLFormElement>(null);
+   const [text, setText] = useState("");
+   const [attachments, setAttachments] = useState<Attachment[]>([]);
+   const [isUploading, setIsUploading] = useState(false);
+   const [hasFailed, setHasFailed] = useState(false);
+   const isEmpty = !text.trim() && attachments.length === 0;
+
+   const replyToId = replyTo?.id;
+   useEffect(
+      function writeReply() {
+         if (replyToId !== undefined) {
+            formRef.current?.querySelector("textarea")?.focus();
+         }
+      },
+      [replyToId]
+   );
+
+   const attach = (files: Iterable<File>) => {
+      const added = [...files].filter(isMedia).map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
+      setAttachments((current) => [...current, ...added]);
+   };
+
+   const remove = (attachment: Attachment) => {
+      URL.revokeObjectURL(attachment.previewUrl);
+      setAttachments((current) => current.filter((a) => a !== attachment));
+   };
+
+   const send = async () => {
+      if (isEmpty || isUploading) return;
+      const formData = new FormData();
+      setHasFailed(false);
+      setIsUploading(true);
+      try {
+         appendUploadedFiles(formData, await upload(attachments.map(({ file }) => file)));
+      } catch (error) {
+         onUploadError(error);
+         // Everything stays in the form, so they can try again
+         setHasFailed(true);
+         return;
+      } finally {
+         setIsUploading(false);
+      }
+      formData.set("intent", "createMessage");
+      formData.set("message", text);
+      if (replyToId !== undefined) {
+         formData.set("replyToId", String(replyToId));
+      }
+      attachments.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+      setText("");
+      setAttachments([]);
+      onCancelReply();
+      await fetcher.submit(formData, { method: "POST" });
+   };
+
+   return (
+      <form
+         ref={formRef}
+         className="border-t bg-background px-2 py-2 md:px-4"
+         onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+         }}
+      >
+         {replyTo ? (
+            <div className="flex items-center gap-2 pb-2 pl-2">
+               <div className="min-w-0 grow border-l-4 border-primary pl-2 text-sm">
+                  <div className="font-medium">Svarer {replyTo.user.name}</div>
+                  <div className="truncate text-muted-foreground">
+                     {getQuote(replyTo.message, replyTo.images.length)}
+                  </div>
+               </div>
+               <Button type="button" variant="ghost" size="icon" onClick={onCancelReply}>
+                  <X />
+                  <span className="sr-only">Avbryt svar</span>
+               </Button>
+            </div>
+         ) : null}
+         {attachments.length > 0 ? (
+            <ul aria-label="Valgte bilder" className="flex gap-2 overflow-x-auto pb-2 pt-2">
+               {attachments.map((attachment) => (
+                  <li key={attachment.previewUrl} className="relative shrink-0">
+                     {attachment.file.type.startsWith("video/") ? (
+                        <video className="size-20 rounded-xl bg-muted object-cover" src={attachment.previewUrl} muted />
+                     ) : (
+                        <img className="size-20 rounded-xl bg-muted object-cover" src={attachment.previewUrl} alt="" />
+                     )}
+                     <Button
+                        type="button"
+                        variant="secondary"
+                        size="icon"
+                        className="absolute -right-1 -top-2 size-7 rounded-full border"
+                        disabled={isUploading}
+                        onClick={() => remove(attachment)}
+                     >
+                        <X className="size-4" />
+                        <span className="sr-only">Fjern {attachment.file.name}</span>
+                     </Button>
+                  </li>
+               ))}
+            </ul>
+         ) : null}
+         {hasFailed ? (
+            <Typography role="alert" className="pb-2 text-sm text-destructive">
+               Kunne ikke laste opp bildene. Prøv igjen.
+            </Typography>
+         ) : null}
+         <div className="flex items-end gap-1">
+            <input
+               ref={fileInputRef}
+               type="file"
+               aria-label="Velg bilder"
+               className="hidden"
+               accept="image/*,video/*"
+               multiple
+               onChange={(event) => {
+                  attach(event.target.files ?? []);
+                  event.target.value = "";
+               }}
+            />
+            <Button
+               type="button"
+               variant="ghost"
+               size="icon"
+               className="rounded-full text-primary"
+               disabled={isUploading}
+               onClick={() => fileInputRef.current?.click()}
+            >
+               <ImagePlus />
+               <span className="sr-only">Legg til bilder</span>
+            </Button>
+            <div className="min-w-0 grow">
+               <TextareaWithAutocomplete
+                  value={text}
+                  setValue={setText}
+                  usersWithSubscription={usersWithSubscription}
+                  optionsPlacement="above"
+                  onEnter={() => {
+                     // Phones have no shift to make a new line with
+                     if (window.matchMedia("(pointer: coarse)").matches) return false;
+                     void send();
+                     return true;
+                  }}
+                  inputProps={{
+                     "aria-label": "Melding",
+                     placeholder: "Melding",
+                     rows: 1,
+                     readOnly: isUploading,
+                     className:
+                        "field-sizing-content min-h-10 max-h-40 resize-none rounded-[1.25rem] border-0 bg-gray-200 dark:bg-muted focus-visible:ring-offset-0",
+                     onPaste: (event) => {
+                        if (event.clipboardData.files.length > 0) {
+                           event.preventDefault();
+                           attach(event.clipboardData.files);
+                        }
+                     },
+                  }}
+               />
+            </div>
+            <Button
+               type="submit"
+               variant="ghost"
+               size="icon"
+               className="rounded-full text-primary"
+               disabled={isEmpty}
+               isLoading={isUploading}
+            >
+               <Send />
+               <span className="sr-only">Send</span>
+            </Button>
+         </div>
+      </form>
+   );
+};

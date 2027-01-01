@@ -36,6 +36,34 @@ export const getMemberSubscriptions = async () => {
       .where(eq(role.roleName, RoleName.Member));
 };
 
+/** Includes members who have turned off notifications about the chat, since they still get them when tagged */
+export const getSubscriptionsForChat = async (notIncludedUser: string) => {
+   return await db
+      // A user can have the same role twice
+      .selectDistinct({
+         ...getTableColumns(pushSubscriptions),
+         name: user.name,
+         chatUnsubscribed: user.chatUnsubscribed,
+      })
+      .from(pushSubscriptions)
+      .innerJoin(user, eq(user.id, pushSubscriptions.userId))
+      .innerJoin(userRoles, eq(userRoles.usersId, user.id))
+      .innerJoin(role, eq(role.id, userRoles.roleId))
+      .where(and(eq(role.roleName, RoleName.Member), ne(user.id, notIncludedUser)));
+};
+
+/** The members who get a notification when someone tags them in the chat */
+export const getMembersWithSubscription = async (notIncludedUser: string) => {
+   return await db
+      // A user can have the same role twice, and several subscriptions
+      .selectDistinct({ id: user.id, name: user.name, picture: user.picture })
+      .from(user)
+      .innerJoin(pushSubscriptions, eq(pushSubscriptions.userId, user.id))
+      .innerJoin(userRoles, eq(userRoles.usersId, user.id))
+      .innerJoin(role, eq(role.id, userRoles.roleId))
+      .where(and(eq(role.roleName, RoleName.Member), ne(user.id, notIncludedUser)));
+};
+
 export const getSubscriptionByUserId = async (userId: string) => {
    return await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
 };

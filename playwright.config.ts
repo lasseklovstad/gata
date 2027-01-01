@@ -57,8 +57,10 @@ const config: PlaywrightTestConfig = {
    webServer: [
       {
          timeout: 30 * 1000,
-         // mailbox.mjs catches the emails, so tests can read the login codes and nothing is sent
-         command: "node --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs",
+         // mailbox.mjs catches the emails, so tests can read the login codes and nothing is sent.
+         // media.mjs saves uploaded pictures on disk instead of in Azure
+         command:
+            "node --import ./e2e/mailbox.mjs --import ./e2e/media.mjs --import ./instrument.server.mjs ./server.mjs",
          env: { RESEND_API_KEY: "test_key" },
          url: process.env.PLAYWRIGHT_BASE_URL + "/health",
          reuseExistingServer: !process.env.CI,

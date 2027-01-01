@@ -6,13 +6,16 @@ import { NavLink, useNavigation } from "react-router";
 
 import { useDialog } from "~/utils/dialogUtils";
 
+import { UnreadBadge } from "./UnreadBadge";
 import { Button } from "../ui/button";
 
 type Props = {
-   items: { name: string; url?: string }[];
+   items: { name: string; url?: string; unread?: number }[];
+   /** Shown on the button, since the menu is closed */
+   unread: number;
 };
 
-export const SideBar = ({ items }: Props) => {
+export const SideBar = ({ items, unread }: Props) => {
    const navigation = useNavigation();
    const dialog = useDialog({ defaultOpen: false });
    const close = dialog.close;
@@ -24,9 +27,10 @@ export const SideBar = ({ items }: Props) => {
 
    return (
       <>
-         <Button onClick={dialog.open} type="button" variant="header" size="icon">
+         <Button onClick={dialog.open} type="button" variant="header" size="icon" className="relative">
             <span className="sr-only">Åpne meny</span>
             <Menu />
+            <UnreadBadge count={unread} className="absolute -right-1 top-0" />
          </Button>
 
          <dialog
@@ -62,6 +66,7 @@ export const SideBar = ({ items }: Props) => {
                                     className={({ isActive }) => `w-full ${isActive ? "font-semibold" : ""}`}
                                  >
                                     {item.name}
+                                    <UnreadBadge count={item.unread} className="ml-2" />
                                  </NavLink>
                               )
                            ) : (

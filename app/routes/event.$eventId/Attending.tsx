@@ -1,17 +1,12 @@
-import { Bell } from "lucide-react";
 import { useId } from "react";
-import { useFetcher } from "react-router";
 
 import type { EventParticipant } from "~/.server/db/gataEvent";
 import type { User } from "~/.server/db/user";
 import { AvatarUser } from "~/components/AvatarUser";
 import { AvatarUserList } from "~/components/AvatarUserList";
-import { usePushSubscriptionContext } from "~/components/PushSubscriptionContext";
-import { PushSubscription } from "~/components/ResponsiveAppBar/PushSubscription";
+import { NotificationSwitch } from "~/components/NotificationSwitch";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogCloseButton, DialogHeading } from "~/components/ui/dialog";
-import { FormControl, FormDescription, FormItem, FormLabel } from "~/components/ui/form";
-import { Switch } from "~/components/ui/switch";
 import { Typography } from "~/components/ui/typography";
 import { useDialog } from "~/utils/dialogUtils";
 
@@ -23,25 +18,13 @@ type Props = {
 };
 
 export const Attending = ({ eventParticipants, loggedInUser }: Props) => {
-   const { subscription } = usePushSubscriptionContext();
    const dialog = useDialog({ defaultOpen: false });
    const notAttendingTitleId = useId();
-   const fetcher = useFetcher();
    const loggedInParticipant = eventParticipants.find((participant) => participant.userId === loggedInUser.id);
    const usersAttending = eventParticipants
       .filter((participant) => participant.isParticipating)
       .map((participant) => participant.user);
    const participantsNotAttending = eventParticipants.filter((participant) => !participant.isParticipating);
-
-   const saveSubscribed = (subscribed: boolean) =>
-      void fetcher.submit(
-         {
-            intent: "updateSubscribed",
-            // Like a checkbox, it is left out when off
-            ...(subscribed ? { subscribed: "on" } : {}),
-         },
-         { method: "PUT" }
-      );
 
    return (
       <div className="flex flex-col gap-2">
@@ -114,27 +97,10 @@ export const Attending = ({ eventParticipants, loggedInUser }: Props) => {
                Grunn: {loggedInParticipant.notAttendingReason}
             </Typography>
          ) : null}
-         {subscription ? (
-            <FormItem name="subscribed">
-               <div className="p-1 flex justify-between items-center w-fit gap-2">
-                  <FormLabel className="flex gap-2 items-center">
-                     <Bell /> Notifikasjoner
-                  </FormLabel>
-                  <FormControl
-                     render={(props) => (
-                        <Switch
-                           {...props}
-                           defaultChecked={!loggedInParticipant?.unsubscribed}
-                           onCheckedChange={saveSubscribed}
-                        />
-                     )}
-                  />
-               </div>
-               <FormDescription>Skru av push notifikasjoner</FormDescription>
-            </FormItem>
-         ) : (
-            <PushSubscription />
-         )}
+         <NotificationSwitch
+            isSubscribed={!loggedInParticipant?.unsubscribed}
+            description="Skru av push notifikasjoner"
+         />
       </div>
    );
 };

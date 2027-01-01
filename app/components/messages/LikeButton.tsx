@@ -1,10 +1,10 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { ThumbsUp } from "lucide-react";
+import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { Button } from "~/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import type { action } from "~/routes/event.$eventId._index/route";
 import { cn } from "~/utils";
 
 import { LikeIconMapping } from "./LikeIconMapping";
@@ -19,6 +19,7 @@ type Props = {
    className?: string;
    actionPath?: string;
    inline?: boolean;
+   icon?: ReactNode;
 };
 
 export const LikeButton = ({
@@ -31,8 +32,9 @@ export const LikeButton = ({
    className,
    actionPath,
    inline = false,
+   icon,
 }: Props) => {
-   const fetcher = useFetcher<typeof action>();
+   const fetcher = useFetcher();
    // Not undefined, since the toggle group then remembers the last clicked type itself
    const selectedLikeType = likes.find((like) => like.userId === loggedInUserId)?.type ?? "";
 
@@ -82,7 +84,7 @@ export const LikeButton = ({
                className="flex gap-1"
                isLoading={fetcher.state !== "idle"}
             >
-               <ThumbsUp className={size === "normal" ? "size-6" : "size-4"} />
+               {icon ?? <ThumbsUp className={size === "normal" ? "size-6" : "size-4"} />}
                <span className={size === "normal" ? "" : "sr-only"}>Liker</span>
             </PopoverButton>
             <PopoverPanel

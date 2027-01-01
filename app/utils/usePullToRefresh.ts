@@ -21,9 +21,11 @@ export const usePullToRefresh = () => {
 
       let canPull = true;
       const onTouchStart = ({ target }: TouchEvent) => {
-         // Dragging in a dialog or a map swipes between images or moves the map
+         // Dragging in a dialog, a map or the chat swipes between images, moves the map or scrolls to older messages
          canPull =
-            target instanceof Element && !target.closest("dialog, .maplibregl-map") && !isInScrolledElement(target);
+            target instanceof Element &&
+            !target.closest("dialog, .maplibregl-map, [data-no-pull-to-refresh]") &&
+            !isInScrolledElement(target);
       };
       window.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
 
