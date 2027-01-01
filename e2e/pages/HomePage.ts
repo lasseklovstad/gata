@@ -36,6 +36,7 @@ export const HomePage = (page: Page) => {
    const eventLinks = regionEvents.locator('a[href^="/event/"]');
    const nextEvent = regionEvents.getByRole("article");
    const listActivity = page.getByRole("list", { name: "Siste aktivitet" });
+   const listMemories = page.getByRole("list", { name: "På denne dagen" });
    const linkPastEvents = page.getByRole("link", { name: "Tidligere arrangementer" });
    const listPastEvents = page.getByRole("list", { name: "Tidligere arrangementer" });
    const addNewsButton = page.getByRole("link", { name: "Nytt innlegg" });
@@ -150,6 +151,7 @@ export const HomePage = (page: Page) => {
       getAnswerButton,
       nextEvent,
       listActivity,
+      listMemories,
       linkPastEvents,
       listPastEvents,
    };

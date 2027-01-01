@@ -1,0 +1,1 @@
+ALTER TABLE `gata_user` ADD `memory_notifications` integer DEFAULT true NOT NULL;

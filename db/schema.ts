@@ -19,6 +19,8 @@ export const user = sqliteTable("gata_user", {
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
    subscribe: integer("subscribe", { mode: "boolean" }).default(false).notNull(),
+   // Push about events on this date in earlier years
+   memoryNotifications: integer("memory_notifications", { mode: "boolean" }).default(true).notNull(),
    primaryExternalUserId: text("primary_external_user_id").notNull().unique(),
    name: text("name").notNull().unique(),
    picture: text("picture").notNull(),
@@ -340,12 +342,12 @@ export const eventParticipants = sqliteTable(
    (table) => ({ pk: primaryKey({ columns: [table.eventId, table.userId] }) })
 );
 
-/** The days the answer and vote reminders were sent, so they are only looked for once a day */
+/** The days the answer, vote and memory reminders were sent, so they are only looked for once a day */
 export const reminderRun = sqliteTable("reminder_run", {
    date: text("date").primaryKey(), // yyyy-MM-dd
 });
 
-/** Every reminder sent to a member, used to limit how many they get about the same event or poll */
+/** Every reminder sent to a member, used to limit how many they get */
 export const reminder = sqliteTable(
    "reminder",
    {
@@ -353,7 +355,7 @@ export const reminder = sqliteTable(
       userId: text("user_id")
          .notNull()
          .references(() => user.id, { onDelete: "cascade" }),
-      type: text("type", { enum: ["answer", "vote", "tomorrow"] }).notNull(),
+      type: text("type", { enum: ["answer", "vote", "tomorrow", "memory"] }).notNull(),
       eventId: integer("event_id")
          .notNull()
          .references(() => gataEvent.id, { onDelete: "cascade" }),

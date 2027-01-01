@@ -1,4 +1,20 @@
-import { and, asc, count, desc, eq, exists, gte, isNotNull, isNull, lt, max, notLike, or, sql } from "drizzle-orm";
+import {
+   and,
+   asc,
+   count,
+   desc,
+   eq,
+   exists,
+   gte,
+   isNotNull,
+   isNull,
+   like,
+   lt,
+   max,
+   notLike,
+   or,
+   sql,
+} from "drizzle-orm";
 
 import { db } from "db/config.server";
 import {
@@ -86,32 +102,63 @@ export const getEventsWithoutDate = async (userId: string) => {
       .orderBy(desc(gataEvent.id));
 };
 
+const isPhoto = and(
+   eq(cloudinaryImage.isDeleted, false),
+   or(isNull(cloudinaryImage.type), notLike(cloudinaryImage.type, "video%"))
+);
+
 /** The cover is the image with most hearts, or the first one uploaded if there is a tie */
-export const getPastEvents = async (userId: string, today: string) => {
-   const cover = db
+const getCover = () =>
+   db
       .select({ cloudUrl: cloudinaryImage.cloudUrl })
       .from(eventCloudinaryImages)
       .innerJoin(cloudinaryImage, eq(cloudinaryImage.cloudId, eventCloudinaryImages.cloudId))
       .leftJoin(imageLikes, and(eq(imageLikes.cloudId, cloudinaryImage.cloudId), eq(imageLikes.type, "heart")))
-      .where(
-         and(
-            eq(eventCloudinaryImages.eventId, gataEvent.id),
-            eq(cloudinaryImage.isDeleted, false),
-            or(isNull(cloudinaryImage.type), notLike(cloudinaryImage.type, "video%"))
-         )
-      )
+      .where(and(eq(eventCloudinaryImages.eventId, gataEvent.id), isPhoto))
       .groupBy(cloudinaryImage.cloudId)
       .orderBy(desc(count(imageLikes.userId)), sql`min(${eventCloudinaryImages}.rowid)`)
       .limit(1);
 
+export const getPastEvents = async (userId: string, today: string) => {
    return await db
       .select({
          ...eventColumns,
          startDate: sql<string>`${gataEvent.startDate}`,
-         coverUrl: sql<string | null>`${cover}`,
+         coverUrl: sql<string | null>`${getCover()}`,
       })
       .from(gataEvent)
       .where(and(isVisibleTo(userId), lt(lastDate, today)))
+      .orderBy(desc(gataEvent.startDate), desc(gataEvent.id));
+};
+
+/**
+ * Events with photos that started on this date in earlier years
+ * @param today yyyy-MM-dd
+ */
+export const isMemoryOn = (today: string) =>
+   and(
+      like(gataEvent.startDate, `%${today.slice(4)}`),
+      lt(gataEvent.startDate, today),
+      exists(
+         db
+            .select({ cloudId: cloudinaryImage.cloudId })
+            .from(eventCloudinaryImages)
+            .innerJoin(cloudinaryImage, eq(cloudinaryImage.cloudId, eventCloudinaryImages.cloudId))
+            .where(and(eq(eventCloudinaryImages.eventId, gataEvent.id), isPhoto))
+      )
+   );
+
+/** The most recent year first */
+export const getMemories = async (userId: string, today: string) => {
+   return await db
+      .select({
+         id: gataEvent.id,
+         title: gataEvent.title,
+         startDate: sql<string>`${gataEvent.startDate}`,
+         coverUrl: sql<string>`${getCover()}`,
+      })
+      .from(gataEvent)
+      .where(and(isVisibleTo(userId), isMemoryOn(today)))
       .orderBy(desc(gataEvent.startDate), desc(gataEvent.id));
 };
 

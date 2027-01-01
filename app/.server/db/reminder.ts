@@ -1,9 +1,11 @@
-import { addDays, formatISO, parseISO, subDays } from "date-fns";
+import { addDays, formatISO, parseISO, subDays, subMonths } from "date-fns";
 import {
    and,
+   asc,
    count,
    eq,
    exists,
+   gt,
    gte,
    inArray,
    isNotNull,
@@ -31,7 +33,7 @@ import {
    userRoles,
 } from "db/schema";
 
-import { isVisibleTo } from "./eventOverview";
+import { isMemoryOn, isVisibleTo } from "./eventOverview";
 
 const ANSWER_DAYS_AFTER_DATE_ANNOUNCED = [7, 14];
 const ANSWER_DAYS_BEFORE_EVENT = [14, 2];
@@ -206,13 +208,47 @@ const findVoteReminders = (today: string) => {
       .map((row) => ({ type: "vote" as const, ...row }));
 };
 
+/** About events the member attended, at most one a month. If there are several memories today, it's about the most recent one. */
+const findMemoryReminders = (today: string) => {
+   const memories = db
+      .select({ ...eventColumns, startDate: sql<string>`${gataEvent.startDate}` })
+      .from(gataEvent)
+      .innerJoin(user, sql`true`)
+      .innerJoin(eventParticipants, isParticipantInEvent)
+      .where(
+         and(
+            canBeReminded(),
+            eq(user.memoryNotifications, true),
+            isMemoryOn(today),
+            eq(eventParticipants.isParticipating, true),
+            notExists(
+               db
+                  .select({ id: reminder.id })
+                  .from(reminder)
+                  .where(
+                     and(
+                        eq(reminder.type, "memory"),
+                        eq(reminder.userId, user.id),
+                        gt(reminder.sentDate, toDateString(subMonths(parseISO(today), 1)))
+                     )
+                  )
+            )
+         )
+      )
+      .orderBy(asc(gataEvent.startDate), asc(gataEvent.id))
+      .all()
+      .map((row) => ({ type: "memory" as const, ...row }));
+   // The last one for each member wins
+   return [...new Map(memories.map((memory) => [memory.userId, memory])).values()];
+};
+
 export type DueReminder = ReturnType<typeof claimReminders>[number];
 
 /**
  * Finds the reminders to send now and saves them as sent, all or nothing. They are saved before they are sent, so if
  * the server stops in between, a reminder is lost instead of sent twice.
  *
- * Answer and vote reminders are only looked for once a day. Reminders about tomorrow are looked for every time, since
+ * Answer, vote and memory reminders are only looked for once a day. Reminders about tomorrow are looked for every time, since
  * events can be moved and members can sign up during the day.
  * @param today yyyy-MM-dd
  */
@@ -223,7 +259,9 @@ export const claimReminders = (today: string) =>
       // SQLite has a single connection here, so these are part of the transaction
       const reminders = [
          ...findTomorrowReminders(today),
-         ...(isFirstRun ? [...findAnswerReminders(today), ...findVoteReminders(today)] : []),
+         ...(isFirstRun
+            ? [...findAnswerReminders(today), ...findVoteReminders(today), ...findMemoryReminders(today)]
+            : []),
       ];
       return reminders.map((dueReminder) => {
          const { userId, type, eventId } = dueReminder;

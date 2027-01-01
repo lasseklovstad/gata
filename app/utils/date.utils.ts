@@ -80,6 +80,10 @@ export const formatCountdown = (date: string, today: string) => {
    return `Om ${days} dager`;
 };
 
+/** Both dates are yyyy-MM-dd, on the same day in different years */
+export const formatYearsAgo = (date: string, today: string) =>
+   `${Number(today.slice(0, 4)) - Number(date.slice(0, 4))} år siden`;
+
 export const dayPickerLabels = {
    labelNext: () => "Gå til neste måned",
    labelPrevious: () => "Gå til forrige måned",

@@ -51,3 +51,25 @@ test("Should upload a new profile image", async ({ memberPage }) => {
    // The avatar is only shown when the browser could load the image
    await expect(avatar).toHaveAttribute("src", uploadedUrl);
 });
+
+test("Should turn memories off and on without changing the other settings", async ({ memberPage }) => {
+   await memberPage.goto("/home");
+   const header = new GataHeader(memberPage);
+   const dialog = memberPage.getByRole("dialog").filter({ hasText: "Rediger profil" });
+   const memories = dialog.getByRole("switch", { name: "Minner" });
+   const email = dialog.getByRole("switch", { name: "E-post" });
+
+   await header.clickMenuItem("Rediger profil");
+   await expect(memories).toBeChecked();
+   const hadEmail = await email.isChecked();
+
+   for (const isOn of [false, true]) {
+      await memories.click();
+      await dialog.getByRole("button", { name: "Lagre" }).click();
+      await expect(dialog).toBeHidden();
+      await memberPage.reload();
+      await header.clickMenuItem("Rediger profil");
+      await expect(memories).toBeChecked({ checked: isOn });
+      await expect(email).toBeChecked({ checked: hadEmail });
+   }
+});
