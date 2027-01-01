@@ -27,12 +27,14 @@ import { z } from "zod";
 
 import type { Route } from "./+types/root";
 import { getNumberOfUnreadChatMessages } from "./.server/db/chat";
+import { getPushEndpoints } from "./.server/db/pushSubscriptions";
 import {
    getOptionalUserFromExternalUserId,
    getUserByName,
    updateExternalUserLastSeen,
    updateUser,
 } from "./.server/db/user";
+import { AskForPushDialog } from "./components/AskForPushDialog";
 import { PushSubscriptionProvider } from "./components/PushSubscriptionContext";
 import { ResponsiveAppBar } from "./components/ResponsiveAppBar/ResponsiveAppBar";
 import { Button } from "./components/ui/button";
@@ -136,6 +138,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
          loggedInUser && isMember(loggedInUser)
             ? await getNumberOfUnreadChatMessages(loggedInUser.id, loggedInUser.chatLastReadMessageId)
             : 0,
+      pushEndpoints: loggedInUser ? await getPushEndpoints(loggedInUser.id) : [],
       ENV: getEnv(),
    };
 };
@@ -198,7 +201,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
 export type RouteHandle = { isFullHeight?: boolean };
 
 export default function App({
-   loaderData: { sessionUser, loggedInUser, unreadChatMessages, ENV },
+   loaderData: { sessionUser, loggedInUser, unreadChatMessages, pushEndpoints, ENV },
 }: Route.ComponentProps) {
    useRevalidateOnFocus();
    // Like the chat, which scrolls inside the page
@@ -211,7 +214,8 @@ export default function App({
    }, [userId]);
 
    return (
-      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY}>
+      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints}>
+         {userId ? <AskForPushDialog /> : null}
          <div className={cn("flex flex-col", isFullHeight ? "h-dvh" : "min-h-lvh")}>
             <ResponsiveAppBar
                isLoggedIn={!!sessionUser}
@@ -233,7 +237,7 @@ export default function App({
                <Button variant="link" as={Link} to="/about">
                   About
                </Button>
-               <Typography variant="smallText">Versjon: {ENV.COMMIT_SHA}</Typography>
+               <Typography variant="smallText">Versjon: {ENV.COMMIT_SHA?.slice(0, 7)}</Typography>
             </footer>
          </div>
       </PushSubscriptionProvider>

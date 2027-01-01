@@ -54,7 +54,7 @@ test("Should open the most liked photos in fullscreen", async ({ memberPage }) =
    await memberPage.goto(`/recap/${year}`);
    const eventPath = await recapPage.listEvents.getByRole("link", { name: title }).getAttribute("href");
 
-   // Files in the app itself, since uploading needs a real Azure account
+   // Files in the app itself, which gives them known addresses
    const cloudIds: string[] = [];
    for (const url of ["/favicon-96x96.png", "/apple-touch-icon.png"]) {
       const id = `${Date.now()}${url}`;

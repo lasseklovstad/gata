@@ -21,6 +21,27 @@ export const getSecondsUntilMidnightInNorway = (date: Date) => {
    return Math.floor((midnight - date.valueOf()) / 1000);
 };
 
+const norwegianTimestamp = new Intl.DateTimeFormat("sv-SE", {
+   timeZone: "Europe/Oslo",
+   dateStyle: "short",
+   timeStyle: "medium",
+});
+
+/** @returns how many milliseconds Norway is ahead of UTC */
+const getNorwegianOffset = (timestamp: number) =>
+   Date.parse(`${norwegianTimestamp.format(timestamp).replace(" ", "T")}Z`) - timestamp;
+
+/**
+ * @param date yyyy-MM-dd
+ * @param time HH:mm in Norway
+ */
+export const norwegianTimeToDate = (date: string, time: string) => {
+   const timestamp = Date.parse(`${date}T${time}Z`);
+   // The first offset can be from the wrong side of a clock change, but is close enough to find the right one
+   const estimate = timestamp - getNorwegianOffset(timestamp);
+   return new Date(timestamp - getNorwegianOffset(estimate));
+};
+
 const norwegianDateTime = new Intl.DateTimeFormat("en-GB", {
    timeZone: "Europe/Oslo",
    day: "2-digit",
@@ -39,9 +60,21 @@ export const formatShortDate = (date: Date) => formatDate(parseISO(getDateInNorw
 /** @param date yyyy-MM-dd */
 export const formatLongDate = (date: string) => formatDate(parseISO(date), "PPPP", { locale: nb });
 
-/** Both dates are yyyy-MM-dd */
+/**
+ * Leaves out the end date if it's missing or the same day
+ * @param startDate yyyy-MM-dd
+ * @param endDate yyyy-MM-dd
+ * @param startTime HH:mm
+ */
+export const formatDateRange = (startDate: string, endDate?: string | null, startTime?: string | null) => {
+   const start = formatLongDate(startDate) + (startTime ? ` kl. ${startTime}` : "");
+   return endDate && endDate !== startDate ? `${start} – ${formatLongDate(endDate)}` : start;
+};
+
+/** Both dates are yyyy-MM-dd. An event that started before today is expected to still be going on. */
 export const formatCountdown = (date: string, today: string) => {
    const days = differenceInCalendarDays(parseISO(date), parseISO(today));
+   if (days < 0) return "Pågår";
    if (days === 0) return "I dag";
    if (days === 1) return "I morgen";
    return `Om ${days} dager`;

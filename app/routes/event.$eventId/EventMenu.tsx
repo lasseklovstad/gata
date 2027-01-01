@@ -26,6 +26,8 @@ type Props = {
 export const EventMenu = ({ event, numberOfImages }: Props) => {
    const fetcher = useFetcher<typeof action>();
    const [open, setOpen] = useState(false);
+   // A new key resets the dates, which a native form reset leaves as they are
+   const [formKey, setFormKey] = useState(0);
    const editDialog = useDialog({ defaultOpen: false });
 
    const closeDialog = editDialog.close;
@@ -72,14 +74,21 @@ export const EventMenu = ({ event, numberOfImages }: Props) => {
             <DialogHeading>Rediger arrangement</DialogHeading>
             <fetcher.Form method="PUT">
                <FormProvider errors={fetcher.data && "errors" in fetcher.data ? fetcher.data.errors : undefined}>
-                  <EventForm event={event} />
+                  <EventForm key={formKey} event={event} />
                </FormProvider>
 
                <DialogFooter>
                   <Button type="submit" name="intent" value="updateEvent" isLoading={fetcher.state !== "idle"}>
                      Lagre
                   </Button>
-                  <Button type="reset" variant="ghost" onClick={editDialog.close}>
+                  <Button
+                     type="reset"
+                     variant="ghost"
+                     onClick={() => {
+                        editDialog.close();
+                        setFormKey((key) => key + 1);
+                     }}
+                  >
                      Avbryt
                   </Button>
                </DialogFooter>

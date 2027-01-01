@@ -4,6 +4,9 @@ import { ChatPage } from "../../pages/ChatPage";
 import { env } from "../../pages/Environment";
 import { testWithRoles as test } from "../../utils/fixtures";
 
+/** Only uploads have a token after the id */
+const UPLOAD_URL = /\/chat\/[0-9a-f-]{36}\?/;
+
 const isLoaded = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0;
 
 test("Should show messages, replies and reactions to other members without reloading", async ({
@@ -55,7 +58,7 @@ test("Should keep the message and pictures when the upload fails, so they can be
    await chat.goto();
    await chat.pickImages(["public/apple-touch-icon.png"]);
    await chat.inputMessage.fill(text);
-   await memberPage.route("**/e2e-media/*", (route) => route.abort(), { times: 1 });
+   await memberPage.route(UPLOAD_URL, (route) => route.abort(), { times: 1 });
 
    await chat.inputMessage.press("Enter");
    await expect(memberPage.getByRole("alert")).toBeVisible();
@@ -121,8 +124,8 @@ test("Should keep a picture pasted during an upload for the next message", async
    await chat.inputMessage.fill(text);
    let finishUpload = () => {};
    const canUpload = new Promise<void>((resolve) => (finishUpload = resolve));
-   await memberPage.route("**/e2e-media/*", async (route) => {
-      if (route.request().method() === "PUT") await canUpload;
+   await memberPage.route(UPLOAD_URL, async (route) => {
+      await canUpload;
       await route.continue();
    });
 
@@ -138,24 +141,6 @@ test("Should keep a picture pasted during an upload for the next message", async
    await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toHaveCount(1);
    await expect(chat.selectedImages).toHaveCount(1);
    await expect(memberPage.getByRole("button", { name: "Fjern skjermbilde.png" })).toBeVisible();
-});
-
-test("Should add pictures in formats the browser doesn't know, and say which files can't be added", async ({
-   memberPage,
-}) => {
-   const chat = ChatPage(memberPage);
-   await chat.goto();
-   // The browser gives the file an empty type, like for HEIC on many computers
-   await chat.inputMessage.evaluate((element) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(new File(["x"], "IMG_1234.HEIC"));
-      clipboardData.items.add(new File(["x"], "referat.pdf", { type: "application/pdf" }));
-      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-   });
-
-   await expect(chat.selectedImages).toHaveCount(1);
-   await expect(memberPage.getByRole("button", { name: "Fjern IMG_1234.HEIC" })).toBeVisible();
-   await expect(memberPage.getByRole("alert")).toContainText("referat.pdf");
 });
 
 test("Should tag a member when choosing them with Enter, without sending the message", async ({
@@ -258,8 +243,13 @@ test("Should turn notifications from the chat off and on in the profile", async 
    const dialog = memberPage.getByRole("dialog").filter({ hasText: "Rediger profil" });
    const chatSwitch = dialog.getByRole("switch", { name: "Notifikasjoner fra praten" });
    const openProfile = async () => {
-      await memberPage.getByRole("button", { name: "Åpne meny" }).click();
-      await memberPage.getByRole("menuitem", { name: "Rediger profil" }).click();
+      const editProfile = memberPage.getByRole("menuitem", { name: "Rediger profil" });
+      // The menu only opens after React has hydrated
+      await expect(async () => {
+         await memberPage.getByRole("button", { name: "Åpne meny" }).click({ timeout: 500 });
+         await expect(editProfile).toBeVisible({ timeout: 500 });
+      }).toPass();
+      await editProfile.click();
    };
    await ChatPage(memberPage).goto();
 

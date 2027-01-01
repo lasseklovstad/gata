@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { EventFormPage } from "../../pages/EventFormPage";
 import { GataHeader } from "../../pages/GataHeader";
 import { HomePage } from "../../pages/HomePage";
+import { emulateInstalledApp, neverAskForPush } from "../../utils/installedApp";
 
 const LIGHT = "rgb(255, 255, 255)";
 const DARK = "rgb(2, 8, 23)";
@@ -92,11 +93,8 @@ test.describe("Logged in", () => {
    });
 
    test("Should show readable pull to refresh text in dark mode in the installed app", async ({ page }) => {
-      // Playwright can't emulate display-mode
-      await page.addInitScript(() => {
-         const matchMedia = window.matchMedia.bind(window);
-         window.matchMedia = (query) => matchMedia(query === "(display-mode: standalone)" ? "all" : query);
-      });
+      await emulateInstalledApp(page);
+      await neverAskForPush(page);
       await page.goto("/home");
       await new GataHeader(page).chooseTheme("Mørk");
 

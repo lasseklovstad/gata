@@ -9,6 +9,7 @@
     "eslint.config.js",
     "postcss.config.cjs",
     "*.mjs",
+    "e2e/azurite.mjs",
     "e2e/mailbox.mjs",
     "e2e/media.mjs",
     "e2e/tailnet.mjs",

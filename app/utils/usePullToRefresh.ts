@@ -1,6 +1,8 @@
 import PullToRefresh from "pulltorefreshjs";
 import { useEffect } from "react";
 
+import { isInstalledApp } from "./isInstalledApp";
+
 /** For example a long text in a textarea, where dragging down scrolls the text */
 const isInScrolledElement = (target: Element) => {
    for (let element: Element | null = target; element && element !== document.body; element = element.parentElement) {
@@ -14,8 +16,7 @@ const isInScrolledElement = (target: Element) => {
 /** The installed app has no browser buttons, so there you pull down from the top to load the page again */
 export const usePullToRefresh = () => {
    useEffect(() => {
-      const standalone = window.matchMedia("(display-mode: standalone)").matches;
-      if (!standalone) {
+      if (!isInstalledApp()) {
          return; // not standalone; no pull to refresh needed
       }
 

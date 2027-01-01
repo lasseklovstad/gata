@@ -2,8 +2,9 @@ import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSyn
 import http from "node:http";
 import { pipeline } from "node:stream/promises";
 
-// Loaded into the app server in e2e tests and when the user tests the app, see CLAUDE.md. Never use it in production.
+// Loaded into the app server when the user tests the app, see CLAUDE.md. Never use it in production.
 // Browsers upload pictures straight to Azure, which needs a real account. This saves them on disk instead.
+// The Azurite in e2e only listens on this machine, so a phone can't upload to it.
 const DIRECTORY = "data/e2e-media";
 const MAX_FILES = 100;
 

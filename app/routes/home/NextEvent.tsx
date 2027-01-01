@@ -5,7 +5,7 @@ import { AvatarUserList } from "~/components/AvatarUserList";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import type { action } from "~/routes/event.$eventId/route";
-import { formatCountdown, formatLongDate } from "~/utils/date.utils";
+import { formatCountdown, formatDateRange } from "~/utils/date.utils";
 
 import type { MemberHomeData } from "./route";
 
@@ -32,8 +32,7 @@ export const NextEvent = ({ event, today, loggedInUserId }: Props) => {
                   </Link>
                </Typography>
                <Typography className="first-letter:uppercase">
-                  {formatLongDate(event.startDate)}
-                  {event.startTime ? ` kl. ${event.startTime}` : null}
+                  {formatDateRange(event.startDate, event.endDate, event.startTime)}
                </Typography>
             </div>
             <Typography variant="h4" as="p" className="text-primary">

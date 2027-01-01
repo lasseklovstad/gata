@@ -22,6 +22,8 @@ const schema = z.object({
    // Blob storage for uploading files
    AZURE_BLOB_NAME: z.string(),
    AZURE_BLOB_KEY: z.string(),
+   // Only set in e2e, to upload to Azurite instead of Azure
+   AZURE_BLOB_ENDPOINT: z.string().url().optional(),
 });
 
 /** The Host header is chosen by the client, so in production the address comes from the configuration */

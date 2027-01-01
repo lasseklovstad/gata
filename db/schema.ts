@@ -211,6 +211,7 @@ export const gataEvent = sqliteTable("gata_event", {
    description: text("description").notNull(),
    startDate: text("start_date"), // yyyy-MM-dd
    startTime: text("start_time"), // kk.mm
+   endDate: text("end_date"), // yyyy-MM-dd, the last day. Missing if the event lasts one day.
    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
    visibility: text("visibility", { enum: ["everyone", "event-organizers"] })
       .default("everyone")
