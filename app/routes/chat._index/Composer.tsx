@@ -54,6 +54,8 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
          // Reset first, so it also shrinks. Not every browser supports field-sizing in CSS.
          textarea.style.height = "auto";
          textarea.style.height = `${textarea.scrollHeight}px`;
+         // At the max height a new last line would be below the visible part
+         if (textarea.selectionEnd === textarea.value.length) textarea.scrollTop = textarea.scrollHeight;
       },
       [text]
    );

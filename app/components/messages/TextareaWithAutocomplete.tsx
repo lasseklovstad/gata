@@ -51,6 +51,8 @@ export const TextareaWithAutocomplete = ({
    return (
       <>
          <Combobox
+            // Nobody stays selected, the name becomes part of the text
+            value={null}
             onChange={(option: User | undefined | null) => {
                if (!textarea || !option) return;
                const offset = getTriggerOffset(textarea);
@@ -65,15 +67,22 @@ export const TextareaWithAutocomplete = ({
                {...inputProps}
                as={Textarea}
                value={value}
+               // Headless ui writes this in the field when it closes. Without it the text disappears.
+               displayValue={() => value}
                ref={ref}
                onKeyDown={(e) => {
-                  const isWriting = !e.shiftKey && !e.nativeEvent.isComposing && filteredPeople.length === 0;
-                  if (e.key === "Enter" && isWriting && onEnter?.()) {
-                     e.preventDefault();
-                  } else if (e.key === "Enter") {
-                     // Headless ui prevents this from happening
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                  if (filteredPeople.length > 0) {
+                     // Replaced by the name of the selected person
                      setValue(value + "\n");
+                     return;
                   }
+                  e.preventDefault();
+                  if (!e.shiftKey && onEnter?.()) return;
+                  // Headless ui prevents the browser from adding the new line
+                  const textarea = e.currentTarget;
+                  textarea.setRangeText("\n", textarea.selectionStart, textarea.selectionEnd, "end");
+                  setValue(textarea.value);
                }}
                onChange={(event) => {
                   // The one from the render is null until the second render, and then the first input would be lost

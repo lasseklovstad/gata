@@ -149,10 +149,38 @@ test("Should make the field taller for each line, and small again when the messa
    await chat.inputMessage.press("Shift+Enter");
    await expect.poll(getHeight).toBeGreaterThan(twoLines);
 
+   // At the max height it scrolls to the new line
+   for (let i = 0; i < 8; i++) {
+      await chat.inputMessage.press("Shift+Enter");
+   }
+   await expect
+      .poll(() => chat.inputMessage.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop))
+      .toBeLessThan(2);
+
    await chat.inputMessage.pressSequentially(text);
    await chat.inputMessage.press("Enter");
    await expect(chat.getMessage(text)).toBeVisible();
    await expect.poll(getHeight).toBe(oneLine);
+});
+
+test("Should keep the text in the field, and add the new line where the cursor is", async ({ memberPage }) => {
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+
+   await chat.inputMessage.pressSequentially("Hei der");
+   await chat.inputMessage.press("Shift+Enter");
+   await expect(chat.inputMessage).toHaveValue("Hei der\n");
+
+   await chat.inputMessage.press("ArrowLeft");
+   for (let i = 0; i < " der".length; i++) {
+      await chat.inputMessage.press("ArrowLeft");
+   }
+   await chat.inputMessage.press("Shift+Enter");
+   await chat.inputMessage.pressSequentially("på");
+   await expect(chat.inputMessage).toHaveValue("Hei\npå der\n");
+
+   await chat.inputMessage.press("Escape");
+   await expect(chat.inputMessage).toHaveValue("Hei\npå der\n");
 });
 
 test("Should not let someone who isn't a member read the chat", async ({ nonMemberPage }) => {
