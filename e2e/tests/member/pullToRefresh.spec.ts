@@ -3,14 +3,12 @@ import { expect } from "@playwright/test";
 
 import { EventPage } from "e2e/pages/EventPage";
 import { testWithRoles as test } from "e2e/utils/fixtures";
+import { emulateInstalledApp, neverAskForPush } from "e2e/utils/installedApp";
 import { drag } from "e2e/utils/touch";
 
 const openInstalledApp = async (page: Page) => {
-   // Playwright can't emulate display-mode
-   await page.addInitScript(() => {
-      const matchMedia = window.matchMedia.bind(window);
-      window.matchMedia = (query) => matchMedia(query === "(display-mode: standalone)" ? "all" : query);
-   });
+   await emulateInstalledApp(page);
+   await neverAskForPush(page);
    await page.goto("/home");
    await page.waitForLoadState("networkidle");
 };

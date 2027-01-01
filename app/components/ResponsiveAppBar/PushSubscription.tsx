@@ -6,7 +6,7 @@ import { FormControl, FormDescription, FormItem, FormLabel } from "../ui/form";
 import { Switch } from "../ui/switch";
 
 export const PushSubscription = () => {
-   const { error, subscribe, subscription, unsubscribe } = usePushSubscriptionContext();
+   const { isOn, isSubscribing, subscribe, unsubscribe } = usePushSubscriptionContext();
 
    return (
       <>
@@ -23,7 +23,8 @@ export const PushSubscription = () => {
                render={(props) => (
                   <Switch
                      {...props}
-                     checked={subscription !== null}
+                     checked={isOn ?? false}
+                     disabled={isSubscribing}
                      onCheckedChange={(checked) => {
                         if (checked) {
                            void subscribe();
@@ -35,14 +36,18 @@ export const PushSubscription = () => {
                )}
             />
          </FormItem>
-         {error ? (
-            <Alert variant="warning">
-               <AlertTitle>Kunne ikke skru på notifikasjoner</AlertTitle>
-               <AlertDescription>
-                  Det ser ut som du må resette instillinger for tillatelser for denne nettsiden. {error}
-               </AlertDescription>
-            </Alert>
-         ) : null}
+         <PushSubscriptionError />
       </>
+   );
+};
+
+export const PushSubscriptionError = () => {
+   const { error } = usePushSubscriptionContext();
+   if (!error) return null;
+   return (
+      <Alert variant="warning">
+         <AlertTitle>Kunne ikke skru på notifikasjoner</AlertTitle>
+         <AlertDescription>{error}</AlertDescription>
+      </Alert>
    );
 };

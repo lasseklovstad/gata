@@ -40,6 +40,14 @@ export const getSubscriptionByUserId = async (userId: string) => {
    return await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
 };
 
+export const getPushEndpoints = async (userId: string) => {
+   const subscriptions = await db
+      .select({ endpoint: pushSubscriptions.endpoint })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId));
+   return subscriptions.map(({ endpoint }) => endpoint);
+};
+
 export const getAllUsersWithSubscription = async (notIncludedUser: string) => {
    return await db
       .select()

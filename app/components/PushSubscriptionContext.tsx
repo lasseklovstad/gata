@@ -6,24 +6,44 @@ import type { action } from "~/routes/subscribe";
 const pushSubscriptionContext = createContext<PushSubscriptionContext | undefined>(undefined);
 
 type PushSubscriptionContext = {
-   subscription: PushSubscription | null;
+   /** If the user has push on this device. Undefined until the browser has answered, or if it doesn't support push */
+   isOn: boolean | undefined;
    error: string;
-   subscribe: () => Promise<void>;
+   isSubscribing: boolean;
+   /** @returns if push was turned on */
+   subscribe: () => Promise<boolean>;
    unsubscribe: () => Promise<void>;
 };
 
-export const PushSubscriptionProvider = ({ children, pwaPublicKey }: { children: ReactNode; pwaPublicKey: string }) => {
-   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+/** On iPhone, only the app on the home screen has push */
+const isPushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+type Props = {
+   children: ReactNode;
+   pwaPublicKey: string;
+   /** The logged in user's devices with push, according to the server */
+   pushEndpoints: string[];
+};
+
+export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints }: Props) => {
+   const [subscription, setSubscription] = useState<PushSubscription | null>();
    const [error, setError] = useState("");
+   const [isSubscribing, setIsSubscribing] = useState(false);
+   // The browser can keep a subscription that the server has removed because it no longer works, or that the user has
+   // blocked in the settings on the device
+   const isOn =
+      subscription === undefined
+         ? undefined
+         : subscription !== null &&
+           Notification.permission === "granted" &&
+           pushEndpoints.includes(subscription.endpoint);
 
    const fetcher = useFetcher<typeof action>();
 
    useEffect(() => {
-      if ("serviceWorker" in navigator && "PushManager" in window) {
-         void navigator.serviceWorker.ready.then(async (registration) => {
-            await registration.pushManager.getSubscription().then((sub) => {
-               setSubscription(sub);
-            });
+      if (isPushSupported()) {
+         void navigator.serviceWorker.ready.then(async ({ pushManager }) => {
+            setSubscription(await pushManager.getSubscription());
          });
       } else {
          setError(
@@ -33,26 +53,41 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey }: { children:
    }, []);
 
    const subscribe = async () => {
-      await navigator.serviceWorker.ready.then((registration) => {
-         registration.pushManager
-            .subscribe({
-               userVisibleOnly: true,
-               applicationServerKey: pwaPublicKey,
-            })
-            .then(async (subscription) => {
-               setSubscription(subscription);
-
-               await fetcher.submit(JSON.stringify(subscription), {
-                  action: "/subscribe",
-                  encType: "application/json",
-                  preventScrollReset: true,
-                  method: "POST",
-               });
-            })
-            .catch((error) => {
-               setError(String(error));
-            });
-      });
+      // Keeps the message about what to do instead
+      if (!isPushSupported()) return false;
+      setError("");
+      setIsSubscribing(true);
+      try {
+         // First, since Safari and Firefox only ask right after a click
+         if ((await Notification.requestPermission()) !== "granted") {
+            setError(
+               "Du har ikke gitt tillatelse til notifikasjoner. Får du ikke spørsmål om det, må du tillate dem i innstillingene på enheten."
+            );
+            return false;
+         }
+         // Fails if it can't be registered. Otherwise, `ready` would never answer
+         await navigator.serviceWorker.register("/sw.js");
+         const { pushManager } = await navigator.serviceWorker.ready;
+         // Otherwise, the browser could return an old subscription that no longer works
+         await (await pushManager.getSubscription())?.unsubscribe();
+         const newSubscription = await pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: pwaPublicKey,
+         });
+         await fetcher.submit(JSON.stringify(newSubscription), {
+            action: "/subscribe",
+            encType: "application/json",
+            preventScrollReset: true,
+            method: "POST",
+         });
+         setSubscription(newSubscription);
+         return true;
+      } catch (error) {
+         setError(`Last siden på nytt og prøv igjen. ${String(error)}`);
+         return false;
+      } finally {
+         setIsSubscribing(false);
+      }
    };
 
    const unsubscribe = async () => {
@@ -74,7 +109,7 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey }: { children:
    };
 
    return (
-      <pushSubscriptionContext.Provider value={{ subscription, error, subscribe, unsubscribe }}>
+      <pushSubscriptionContext.Provider value={{ isOn, error, isSubscribing, subscribe, unsubscribe }}>
          {children}
       </pushSubscriptionContext.Provider>
    );

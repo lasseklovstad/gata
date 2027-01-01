@@ -25,12 +25,14 @@ import {
 import { z } from "zod";
 
 import type { Route } from "./+types/root";
+import { getPushEndpoints } from "./.server/db/pushSubscriptions";
 import {
    getOptionalUserFromExternalUserId,
    getUserByName,
    updateExternalUserLastSeen,
    updateUser,
 } from "./.server/db/user";
+import { AskForPushDialog } from "./components/AskForPushDialog";
 import { PushSubscriptionProvider } from "./components/PushSubscriptionContext";
 import { ResponsiveAppBar } from "./components/ResponsiveAppBar/ResponsiveAppBar";
 import { Button } from "./components/ui/button";
@@ -128,6 +130,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    return {
       sessionUser,
       loggedInUser,
+      pushEndpoints: loggedInUser ? await getPushEndpoints(loggedInUser.id) : [],
       ENV: getEnv(),
    };
 };
@@ -183,7 +186,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
    throw badRequest("Invalid intent");
 };
 
-export default function App({ loaderData: { sessionUser, loggedInUser, ENV } }: Route.ComponentProps) {
+export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpoints, ENV } }: Route.ComponentProps) {
    useRevalidateOnFocus();
 
    const userId = loggedInUser?.id;
@@ -193,7 +196,8 @@ export default function App({ loaderData: { sessionUser, loggedInUser, ENV } }: 
    }, [userId]);
 
    return (
-      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY}>
+      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints}>
+         {userId ? <AskForPushDialog /> : null}
          <div className="flex flex-col min-h-lvh">
             <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />
             <main className="mb-8 max-w-[1000px] w-full me-auto ms-auto px-4">

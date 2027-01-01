@@ -23,7 +23,7 @@ type Props = {
 };
 
 export const Attending = ({ eventParticipants, loggedInUser }: Props) => {
-   const { subscription } = usePushSubscriptionContext();
+   const { isOn } = usePushSubscriptionContext();
    const dialog = useDialog({ defaultOpen: false });
    const notAttendingTitleId = useId();
    const fetcher = useFetcher();
@@ -114,7 +114,7 @@ export const Attending = ({ eventParticipants, loggedInUser }: Props) => {
                Grunn: {loggedInParticipant.notAttendingReason}
             </Typography>
          ) : null}
-         {subscription ? (
+         {isOn ? (
             <FormItem name="subscribed">
                <div className="p-1 flex justify-between items-center w-fit gap-2">
                   <FormLabel className="flex gap-2 items-center">
