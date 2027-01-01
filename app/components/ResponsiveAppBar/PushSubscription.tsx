@@ -16,7 +16,7 @@ export const PushSubscription = () => {
                   <Bell /> Push notifikasjoner
                </FormLabel>
                <FormDescription>
-                  Få tilsendt push notifikasjoner på enheten ved feks. endringer i et arrangement du deltar på
+                  Gjelder hele Gata på denne enheten, f.eks. endringer i arrangementer du deltar på og nye meldinger
                </FormDescription>
             </div>
             <FormControl

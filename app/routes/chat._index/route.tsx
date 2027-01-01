@@ -212,7 +212,8 @@ export default function Chat({
                <DialogCloseButton onClose={notificationDialog.close} />
                <NotificationSwitch
                   isSubscribed={!loggedInUser.chatUnsubscribed}
-                  description="Du får fortsatt beskjed når noen tagger deg, selv om du skrur av"
+                  label="Nye meldinger i praten"
+                  description="Gjelder bare praten, ikke arrangementer. Du får fortsatt beskjed når noen tagger deg, selv om du skrur av."
                />
             </Dialog>
          </div>

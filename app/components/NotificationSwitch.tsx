@@ -8,11 +8,12 @@ import { Switch } from "./ui/switch";
 
 type Props = {
    isSubscribed: boolean;
+   label?: string;
    description: string;
 };
 
 /** Notifications about one page. The action of the page must handle the intent "updateSubscribed" */
-export const NotificationSwitch = ({ isSubscribed, description }: Props) => {
+export const NotificationSwitch = ({ isSubscribed, label = "Notifikasjoner", description }: Props) => {
    const { subscription } = usePushSubscriptionContext();
    const fetcher = useFetcher();
 
@@ -33,7 +34,7 @@ export const NotificationSwitch = ({ isSubscribed, description }: Props) => {
       <FormItem name="subscribed">
          <div className="p-1 flex justify-between items-center w-fit gap-2">
             <FormLabel className="flex gap-2 items-center">
-               <Bell /> Notifikasjoner
+               <Bell /> {label}
             </FormLabel>
             <FormControl
                render={(props) => <Switch {...props} defaultChecked={isSubscribed} onCheckedChange={saveSubscribed} />}
