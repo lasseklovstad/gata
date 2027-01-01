@@ -1,9 +1,6 @@
 import type { PlaywrightTestConfig } from "@playwright/test";
 import { devices } from "@playwright/test";
 import "dotenv/config";
-import webpush from "web-push";
-
-const vapidKeys = webpush.generateVAPIDKeys();
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -62,12 +59,7 @@ const config: PlaywrightTestConfig = {
          timeout: 30 * 1000,
          // mailbox.mjs catches the emails, so tests can read the login codes and nothing is sent
          command: "node --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs",
-         env: {
-            RESEND_API_KEY: "test_key",
-            // Without valid keys, a push fails before it reaches the push service
-            PWA_PUBLIC_KEY: vapidKeys.publicKey,
-            PWA_PRIVATE_KEY: vapidKeys.privateKey,
-         },
+         env: { RESEND_API_KEY: "test_key" },
          url: process.env.PLAYWRIGHT_BASE_URL + "/health",
          reuseExistingServer: !process.env.CI,
       },

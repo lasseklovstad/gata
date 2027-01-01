@@ -13,7 +13,5 @@ setupServer(
       const emails = /** @type {object[]} */ (await request.json());
       emails.forEach((email) => appendFileSync(MAILBOX, `${JSON.stringify(email)}\n`));
       return HttpResponse.json({ data: emails.map(() => ({ id: crypto.randomUUID() })) });
-   }),
-   // A device that no longer has push
-   http.post("https://push.example.com/gone", () => new HttpResponse(null, { status: 410 }))
+   })
 ).listen({ onUnhandledFrame: "bypass" });
