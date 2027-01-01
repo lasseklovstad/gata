@@ -210,7 +210,7 @@ export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpo
                <Button variant="link" as={Link} to="/about">
                   About
                </Button>
-               <Typography variant="smallText">Versjon: {ENV.COMMIT_SHA}</Typography>
+               <Typography variant="smallText">Versjon: {ENV.COMMIT_SHA?.slice(0, 7)}</Typography>
             </footer>
          </div>
       </PushSubscriptionProvider>
