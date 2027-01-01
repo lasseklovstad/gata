@@ -160,7 +160,9 @@ export const MessageBubble = ({
                   isMine && "flex-row-reverse",
                   !isSelected &&
                      reactionState !== "saving" &&
-                     "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
+                     "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100",
+                  // Tapping a picture opens it, so without text there is nothing to tap to show the buttons
+                  !message.message && "pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
                )}
             >
                <LikeButton

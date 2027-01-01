@@ -2,7 +2,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 
-import { expect } from "@playwright/test";
+import { devices, expect } from "@playwright/test";
 
 import { ChatPage } from "../../pages/ChatPage";
 import { env } from "../../pages/Environment";
@@ -95,6 +95,29 @@ test("Should put the message back when it can't be sent, so it can be sent again
    await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toBeVisible();
    await expect(chat.inputMessage).toHaveValue("");
    await expect(memberPage.getByRole("alert")).toBeHidden();
+});
+
+test.describe("On a phone", () => {
+   const { viewport, hasTouch, isMobile } = devices["Galaxy S5"];
+   test.use({ viewport, hasTouch, isMobile });
+
+   test("Should react to and answer a picture without text", async ({ memberPage }) => {
+      const chat = ChatPage(memberPage);
+      await chat.goto();
+      await chat.inputMessage.fill(`Før bildet ${Date.now()}`);
+      await chat.buttonSend.tap();
+      await expect(chat.inputMessage).toHaveValue("");
+      await chat.pickImages(["public/apple-touch-icon.png"]);
+      await chat.buttonSend.tap();
+      await expect(chat.getMessage("").getByRole("button", { name: "Se bilde i fullskjerm" })).toBeVisible();
+      const picture = memberPage.locator(`#${await chat.getMessage("").getAttribute("id")}`);
+
+      await picture.getByRole("button", { name: "Liker" }).tap();
+      await memberPage.getByRole("radio", { name: "Hjerte" }).tap();
+      await expect(picture.getByRole("list", { name: "Reaksjoner" })).toContainText("1");
+      await picture.getByRole("button", { name: "Svar" }).tap();
+      await expect(memberPage.getByRole("button", { name: "Avbryt svar" })).toBeVisible();
+   });
 });
 
 test("Should keep what is being written when a reaction can't be saved, so it can be tried again", async ({
