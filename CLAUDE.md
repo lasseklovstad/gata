@@ -34,6 +34,6 @@ cd ../gata-<name> && pnpm install --frozen-lockfile
 # Writing tests
 
 - Avoid mocks. Use the real thing: the real SQLite DB, a real browser, and `msw` for third-party APIs we can't call in tests.
-- Don't test edge cases in e2e. Cover them with unit or integration tests, and only use e2e for an edge case that can't be tested there at all.
+- Test edge cases in unit or integration tests, and in e2e only if that's impossible.
 - No tautological or phony tests. A test must be able to fail when the behavior in its name breaks; don't restate the implementation or assert on something unrelated.
-- Never add a test for something that was removed, e.g. that a column is gone from the response. Otherwise we end up with tests mostly about features that no longer exist. Delete the tests of the removed feature, and adjust the others to the new behavior.
+- When a behavior is removed, don't assert that it's gone or add tests for its absence. Adjust the existing tests to the new behavior.
