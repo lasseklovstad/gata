@@ -1,34 +1,23 @@
-import { captureException } from "@sentry/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { z } from "zod";
-import { zfd } from "zod-form-data";
 
-import { notifyChatLike, notifyNewChatMessage } from "~/.server/data-layer/chat";
 import {
    getChatLimitToInclude,
-   getChatMessageAuthorId,
    getChatMessages,
    getChatReaders,
    getNumberOfChatMessages,
-   insertChatMessage,
-   markChatAsRead,
    type ChatMessage,
 } from "~/.server/db/chat";
-import { deleteMessageLike, insertMessageLike } from "~/.server/db/gataEvent";
 import { getMembersWithSubscription } from "~/.server/db/pushSubscriptions";
 import { CloudImageFullscreen } from "~/components/CloudImageFullscreen";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import type { RouteHandle } from "~/root";
-import { uploadedFileSchema } from "~/routes/event.$eventId.images/uploadFilesAction";
 import { getRequiredUser } from "~/utils/auth.server";
 import { getDateInNorway } from "~/utils/date.utils";
-import { emitter } from "~/utils/events/emitter.server";
 import { useLiveLoader } from "~/utils/events/use-live-loader";
-import { badRequest } from "~/utils/responseUtils";
 import { RoleName } from "~/utils/roleUtils";
-import { likeMessageSchema } from "~/utils/schemas/eventSchema";
 
 import type { Route } from "./+types/route";
 import { Composer } from "./Composer";
@@ -72,78 +61,6 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       loggedInUser,
       today: getDateInNorway(new Date()),
    };
-};
-
-const newMessageSchema = zfd.formData({
-   message: zfd.text(z.string().trim().default("")),
-   replyToId: zfd.text(z.coerce.number().optional()),
-   files: zfd.repeatable(z.array(uploadedFileSchema)),
-});
-
-const markAsReadSchema = zfd.formData({ messageId: zfd.text(z.coerce.number().int()) });
-
-const requireChatMessage = async (messageId: number) => {
-   const authorId = await getChatMessageAuthorId(messageId);
-   if (!authorId) {
-      throw badRequest("Meldingen finnes ikke i praten");
-   }
-   return authorId;
-};
-
-export const action = async ({ request }: Route.ActionArgs) => {
-   const loggedInUser = await getRequiredUser(request, [RoleName.Member]);
-   const formData = await request.formData();
-   const intent = formData.get("intent");
-
-   const updateOpenPages = () => emitter.emit("chat");
-
-   if (intent === "createMessage") {
-      const { message, replyToId, files } = newMessageSchema.parse(formData);
-      if (!message && files.length === 0) {
-         throw badRequest("Meldingen kan ikke være tom");
-      }
-      const replyToUserId = replyToId === undefined ? undefined : await requireChatMessage(replyToId);
-      const id = insertChatMessage({
-         userId: loggedInUser.id,
-         message,
-         replyToId,
-         images: files.map((file) => ({
-            cloudId: file.id,
-            cloudUrl: file.url,
-            width: file.width ?? 0,
-            height: file.height ?? 0,
-            type: file.type,
-         })),
-      });
-      updateOpenPages();
-      // Not awaited, since a slow push service would make it look like the message wasn't sent
-      notifyNewChatMessage(loggedInUser, { id, message, numberOfImages: files.length, replyToUserId }).catch(
-         captureException
-      );
-      return { ok: true };
-   }
-   if (intent === "likeMessage") {
-      const { messageId, type } = likeMessageSchema.parse(formData);
-      const authorId = await requireChatMessage(messageId);
-      if (request.method === "POST") {
-         await insertMessageLike(loggedInUser.id, messageId, type);
-         updateOpenPages();
-         notifyChatLike(loggedInUser, authorId, messageId, type).catch(captureException);
-      } else {
-         await deleteMessageLike(loggedInUser.id, messageId);
-         updateOpenPages();
-      }
-      return { ok: true };
-   }
-   if (intent === "markAsRead") {
-      const { messageId } = markAsReadSchema.parse(formData);
-      await requireChatMessage(messageId);
-      if (await markChatAsRead(loggedInUser.id, messageId)) {
-         updateOpenPages();
-      }
-      return { ok: true };
-   }
-   throw badRequest("Ugyldig intent");
 };
 
 export default function Chat({
@@ -231,12 +148,7 @@ export default function Chat({
             </div>
          </div>
 
-         <Composer
-            usersWithSubscription={usersWithSubscription}
-            replyTo={replyTo}
-            setReplyTo={setReplyTo}
-            onSendError={captureException}
-         />
+         <Composer usersWithSubscription={usersWithSubscription} replyTo={replyTo} setReplyTo={setReplyTo} />
 
          {fullscreenIndex !== -1 ? (
             <CloudImageFullscreen

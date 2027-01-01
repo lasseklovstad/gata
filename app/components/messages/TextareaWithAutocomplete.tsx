@@ -50,9 +50,11 @@ export const TextareaWithAutocomplete = ({
       }
    }, [caretOffset]);
 
-   const caretCoordinates = textarea ? getCaretCoordinates(textarea, getTriggerOffset(textarea) + 1) : undefined;
-
-   const rect = textarea?.getBoundingClientRect();
+   // Measuring is slow, so not for every letter
+   const isShownAtCaret = optionsPlacement === "caret" && filteredPeople.length > 0;
+   const caretCoordinates =
+      textarea && isShownAtCaret ? getCaretCoordinates(textarea, getTriggerOffset(textarea) + 1) : undefined;
+   const rect = isShownAtCaret ? textarea?.getBoundingClientRect() : undefined;
    return (
       <>
          <Combobox

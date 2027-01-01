@@ -1,4 +1,5 @@
 import { createECDH, randomBytes } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { eq } from "drizzle-orm";
 import { http, HttpResponse } from "msw";
@@ -10,7 +11,8 @@ import { db } from "db/config.server";
 import { role } from "db/schema";
 import { action as rootAction, loader as rootLoader } from "~/root";
 import { loader as tokenLoader } from "~/routes/api.sas-token";
-import { action, loader } from "~/routes/chat._index/route";
+import { loader } from "~/routes/chat._index/route";
+import { action } from "~/routes/chat.action";
 import { loader as streamLoader } from "~/routes/chat.stream";
 import { action as eventAction } from "~/routes/event.$eventId._index/route";
 import { sessionStorage } from "~/utils/auth.server";
@@ -70,7 +72,7 @@ const createRequest = async (name: string, path: string, init: RequestInit = {})
 };
 
 const submit = async (name: string, fields: Record<string, string>, method = "POST") => {
-   const request = await createRequest(name, "/chat?index", { method, body: new URLSearchParams(fields) });
+   const request = await createRequest(name, "/chat/action", { method, body: new URLSearchParams(fields) });
    return await action({ request, params: {} } as Parameters<typeof action>[0]);
 };
 
@@ -103,7 +105,11 @@ const saveProfile = async (name: string, fields: Record<string, string> = {}) =>
 const turnOffNotifications = (name: string) => saveProfile(name);
 
 /** Who got a push notification since the last time */
-const takePushed = () => pushed.splice(0).sort();
+const takePushed = async () => {
+   // They are sent after the action has answered
+   await sleep(100);
+   return pushed.splice(0).sort();
+};
 
 describe("notifications about the chat", () => {
    it("go to the other members when someone writes a post", async () => {
@@ -114,7 +120,7 @@ describe("notifications about the chat", () => {
 
       await write("kari", "Hei @ikke-medlem");
 
-      expect(takePushed()).toEqual(["ola", "per"]);
+      expect(await takePushed()).toEqual(["ola", "per"]);
    });
 
    it("go to those who have turned them off only when they are tagged", async () => {
@@ -124,10 +130,10 @@ describe("notifications about the chat", () => {
       await turnOffNotifications("ola");
 
       await write("kari", "Hei alle");
-      expect(takePushed()).toEqual(["per"]);
+      expect(await takePushed()).toEqual(["per"]);
 
       await write("kari", "Hei @ola");
-      expect(takePushed()).toEqual(["ola", "per"]);
+      expect(await takePushed()).toEqual(["ola", "per"]);
    });
 
    it("only count as a tag for the one with the whole name", async () => {
@@ -138,13 +144,13 @@ describe("notifications about the chat", () => {
       await turnOffNotifications("ola nordmann");
 
       await write("kari", "Hei @ola nordmann!");
-      expect(takePushed()).toEqual(["ola nordmann"]);
+      expect(await takePushed()).toEqual(["ola nordmann"]);
 
       await write("kari", "Hei @olav");
-      expect(takePushed()).toEqual([]);
+      expect(await takePushed()).toEqual([]);
 
       await write("kari", "Hei @ola, og @ola nordmann");
-      expect(takePushed()).toEqual(["ola", "ola nordmann"]);
+      expect(await takePushed()).toEqual(["ola", "ola nordmann"]);
    });
 
    it("come back when they are turned on again", async () => {
@@ -155,7 +161,7 @@ describe("notifications about the chat", () => {
 
       await write("kari", "Hei alle");
 
-      expect(takePushed()).toEqual(["ola"]);
+      expect(await takePushed()).toEqual(["ola"]);
    });
 
    it("are on for a new member who saved their profile before they became one", async () => {
@@ -167,26 +173,26 @@ describe("notifications about the chat", () => {
 
       await write("kari", "Hei alle");
 
-      expect(takePushed()).toEqual(["ola"]);
+      expect(await takePushed()).toEqual(["ola"]);
    });
 
    it("about replies and reactions to your own message are off when they are turned off, unless you are tagged", async () => {
       await addMember("kari");
       await addMember("ola");
       const messageId = String((await write("kari", "Hei alle")).id);
-      takePushed();
+      await takePushed();
 
       await submit("ola", { intent: "likeMessage", messageId, type: "heart" });
       await write("ola", "Hei", { replyToId: messageId });
-      expect(takePushed()).toEqual(["kari", "kari"]);
+      expect(await takePushed()).toEqual(["kari", "kari"]);
 
       await turnOffNotifications("kari");
       await submit("ola", { intent: "likeMessage", messageId, type: "party" });
       await write("ola", "Hei", { replyToId: messageId });
-      expect(takePushed()).toEqual([]);
+      expect(await takePushed()).toEqual([]);
 
       await write("ola", "Hei @kari", { replyToId: messageId });
-      expect(takePushed()).toEqual(["kari"]);
+      expect(await takePushed()).toEqual(["kari"]);
    });
 });
 

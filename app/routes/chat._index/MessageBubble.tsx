@@ -242,7 +242,12 @@ const ChatImage = ({ image, isAlone, onClick }: ChatImageProps) => {
                <Play className="absolute inset-0 m-auto size-10 rounded-full bg-black/50 p-2 text-white" />
             </>
          ) : (
-            <img className="size-full object-cover" src={transformCloudflare(image.cloudUrl, 640)} alt="" />
+            <img
+               loading="lazy"
+               className="size-full object-cover"
+               src={transformCloudflare(image.cloudUrl, 640)}
+               alt=""
+            />
          )}
          <span className="sr-only">Se bilde i fullskjerm</span>
       </button>

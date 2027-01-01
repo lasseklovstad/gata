@@ -1,3 +1,4 @@
+import { captureException } from "@sentry/react-router";
 import { ImagePlus, Send, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useRevalidator } from "react-router";
@@ -16,7 +17,6 @@ type Props = {
    usersWithSubscription: { id: string; name: string; picture: string }[];
    replyTo: ChatMessage | undefined;
    setReplyTo: Dispatch<SetStateAction<ChatMessage | undefined>>;
-   onSendError: (error: unknown) => void;
 };
 
 type Attachment = { file: File; previewUrl: string };
@@ -27,7 +27,7 @@ const upload = async (files: File[]) => {
    return await Promise.all(files.map((file, index) => uploadMediaFile(file, tokens[index])));
 };
 
-export const Composer = ({ usersWithSubscription, replyTo, setReplyTo, onSendError }: Props) => {
+export const Composer = ({ usersWithSubscription, replyTo, setReplyTo }: Props) => {
    const { revalidate } = useRevalidator();
    const fileInputRef = useRef<HTMLInputElement>(null);
    const formRef = useRef<HTMLFormElement>(null);
@@ -84,7 +84,7 @@ export const Composer = ({ usersWithSubscription, replyTo, setReplyTo, onSendErr
       try {
          appendUploadedFiles(formData, await upload(attachments.map(({ file }) => file)));
       } catch (error) {
-         onSendError(error);
+         captureException(error);
          // Everything stays in the form, so they can try again
          setErrorMessage("Kunne ikke laste opp bildene. Prøv igjen.");
          return;
@@ -104,7 +104,7 @@ export const Composer = ({ usersWithSubscription, replyTo, setReplyTo, onSendErr
       try {
          await postToChat(formData);
       } catch (error) {
-         onSendError(error);
+         captureException(error);
          // Put back in front of what they have written since, so they can try again
          setText((current) => (text && current ? `${text}\n${current}` : text || current));
          setAttachments((current) => [...attachments, ...current]);

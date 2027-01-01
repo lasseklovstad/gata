@@ -1,7 +1,17 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, exists } from "drizzle-orm";
 
 import { db } from "db/config.server";
-import { userRoles } from "db/schema";
+import { role, user, userRoles } from "db/schema";
+import { RoleName } from "~/utils/roleUtils";
+
+/** A condition for queries with `user`. Doesn't repeat a user who has the role twice, like a join does. */
+export const isMember = exists(
+   db
+      .select({ userId: userRoles.usersId })
+      .from(userRoles)
+      .innerJoin(role, eq(role.id, userRoles.roleId))
+      .where(and(eq(userRoles.usersId, user.id), eq(role.roleName, RoleName.Member)))
+);
 
 export const getRoles = async () => {
    return await db.query.role.findMany();

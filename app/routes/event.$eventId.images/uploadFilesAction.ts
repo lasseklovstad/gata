@@ -9,6 +9,14 @@ export const uploadedFileSchema = z.object({
    height: z.coerce.number().optional(),
 });
 
+export const toCloudinaryImage = ({ id, url, type, width = 0, height = 0 }: z.infer<typeof uploadedFileSchema>) => ({
+   cloudId: id,
+   cloudUrl: url,
+   type,
+   width,
+   height,
+});
+
 export const uploadFilesIntent = "upload-media";
 export const UploadFilesSchema = zfd.formData({
    intent: zfd.text(z.literal(uploadFilesIntent)),

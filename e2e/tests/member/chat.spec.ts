@@ -2,14 +2,19 @@ import { createECDH, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 
-import { devices, expect } from "@playwright/test";
+import { devices, expect, type Page } from "@playwright/test";
 
 import { ChatPage } from "../../pages/ChatPage";
 import { env } from "../../pages/Environment";
+import { GataHeader } from "../../pages/GataHeader";
 import { testWithRoles as test } from "../../utils/fixtures";
 
 /** Only uploads have a token after the id */
 const UPLOAD_URL = /\/chat\/[0-9a-f-]{36}\?/;
+
+/** Without opening the chat */
+const postMessage = (page: Page, message: string, fields: Record<string, string> = {}) =>
+   page.request.post("/chat/action", { form: { intent: "createMessage", message, ...fields } });
 
 const isLoaded = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0;
 
@@ -211,7 +216,7 @@ test("Should keep what is being written when a new message can't be marked as re
    await memberPage.route("**/chat/action", (route) => route.abort());
    const failed = memberPage.waitForEvent("requestfailed", (request) => request.url().endsWith("/chat/action"));
 
-   await adminPage.request.post("/chat?index", { form: { intent: "createMessage", message } });
+   await postMessage(adminPage, message);
    await failed;
    await expect(chat.getMessage(message)).toBeVisible();
    await expect(chat.inputMessage).toHaveValue("Et utkast");
@@ -310,11 +315,9 @@ test("Should open at the newest message and go to an older one from a quote", as
    await chat.send(first);
    const id = (await chat.getMessage(first).getAttribute("id"))!.replace("message-", "");
    for (let i = 0; i < 20; i++) {
-      await memberPage.request.post("/chat?index", { form: { intent: "createMessage", message: `Melding ${i}` } });
+      await postMessage(memberPage, `Melding ${i}`);
    }
-   await memberPage.request.post("/chat?index", {
-      form: { intent: "createMessage", message: answer, replyToId: id },
-   });
+   await postMessage(memberPage, answer, { replyToId: id });
 
    await chat.goto();
    await expect(chat.getMessage(answer)).toBeInViewport();
@@ -325,8 +328,7 @@ test("Should open at the newest message and go to an older one from a quote", as
 });
 
 test("Should show how many messages are unread until the chat is opened", async ({ memberPage, adminPage }) => {
-   const write = (message: string) =>
-      adminPage.request.post("/chat?index", { form: { intent: "createMessage", message } });
+   const write = (message: string) => postMessage(adminPage, message);
    const chatLink = memberPage.getByRole("banner").getByRole("link", { name: "Prat" });
    const waitUntilRead = () =>
       memberPage.waitForResponse((response) => response.request().postData()?.includes("markAsRead") ?? false);
@@ -375,15 +377,7 @@ test("Should show when another member has read a message, without reloading", as
 test("Should turn notifications from the chat off and on in the profile", async ({ memberPage }) => {
    const dialog = memberPage.getByRole("dialog").filter({ hasText: "Rediger profil" });
    const chatSwitch = dialog.getByRole("switch", { name: "Notifikasjoner fra praten" });
-   const openProfile = async () => {
-      const editProfile = memberPage.getByRole("menuitem", { name: "Rediger profil" });
-      // The menu only opens after React has hydrated
-      await expect(async () => {
-         await memberPage.getByRole("button", { name: "Åpne meny" }).click({ timeout: 500 });
-         await expect(editProfile).toBeVisible({ timeout: 500 });
-      }).toPass();
-      await editProfile.click();
-   };
+   const openProfile = () => new GataHeader(memberPage).clickMenuItem("Rediger profil");
    await ChatPage(memberPage).goto();
 
    for (const isOn of [false, true]) {

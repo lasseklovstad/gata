@@ -1,8 +1,9 @@
 import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 
 import { db } from "db/config.server";
-import { chatImages, chatMessages, cloudinaryImage, messages, role, user, userRoles } from "db/schema";
-import { RoleName } from "~/utils/roleUtils";
+import { chatImages, chatMessages, cloudinaryImage, messages, user } from "db/schema";
+
+import { isMember } from "./role";
 
 const withUser = { user: { columns: { name: true, picture: true } } } as const;
 
@@ -72,19 +73,14 @@ export type ChatReader = Awaited<ReturnType<typeof getChatReaders>>[number];
 /** How far the other members have read */
 export const getChatReaders = async (notIncludedUser: string) => {
    const readers = await db
-      // A user can have the same role twice
-      .selectDistinct({
+      .select({
          id: user.id,
          name: user.name,
          picture: user.picture,
          lastReadMessageId: user.chatLastReadMessageId,
       })
       .from(user)
-      .innerJoin(userRoles, eq(userRoles.usersId, user.id))
-      .innerJoin(role, eq(role.id, userRoles.roleId))
-      .where(
-         and(eq(role.roleName, RoleName.Member), ne(user.id, notIncludedUser), isNotNull(user.chatLastReadMessageId))
-      )
+      .where(and(isMember, ne(user.id, notIncludedUser), isNotNull(user.chatLastReadMessageId)))
       .orderBy(asc(user.name));
    return readers.map((reader) => ({ ...reader, lastReadMessageId: reader.lastReadMessageId ?? 0 }));
 };

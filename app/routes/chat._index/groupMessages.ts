@@ -16,10 +16,9 @@ export type GroupedMessage = {
  * @param today yyyy-MM-dd
  */
 export const groupMessages = (messages: ChatMessage[], today: string): GroupedMessage[] => {
-   const startsNewPart = messages.map((message, index) => {
-      const previous = messages.at(index - 1);
-      return index === 0 || !previous || message.dateTime.valueOf() - previous.dateTime.valueOf() > PAUSE_MS;
-   });
+   const startsNewPart = messages.map(
+      (message, index) => index === 0 || message.dateTime.valueOf() - messages[index - 1].dateTime.valueOf() > PAUSE_MS
+   );
    const isFirstInGroup = messages.map(
       (message, index) => startsNewPart[index] || messages[index - 1].userId !== message.userId
    );
@@ -32,6 +31,6 @@ export const groupMessages = (messages: ChatMessage[], today: string): GroupedMe
 };
 
 const formatTime = (dateTime: Date, today: string) => {
-   const [date, time] = formatDateTime(dateTime).split(" ");
-   return getDateInNorway(dateTime) === today ? `I dag ${time}` : `${date} ${time}`;
+   const formatted = formatDateTime(dateTime);
+   return getDateInNorway(dateTime) === today ? `I dag ${formatted.split(" ")[1]}` : formatted;
 };

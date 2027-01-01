@@ -1,6 +1,8 @@
 import { href } from "react-router";
+import type { z } from "zod";
 
 import type { loader } from "~/routes/api.sas-token";
+import type { uploadedFileSchema } from "~/routes/event.$eventId.images/uploadFilesAction";
 
 import { uploadNewBlob } from "./file.utils";
 
@@ -69,7 +71,7 @@ export const fetchTokens = async ({
    return (await response.json()) as unknown as Awaited<ReturnType<typeof loader>>;
 };
 
-export type UploadedFile = { id: string; type: string; width?: number; height?: number; url: string };
+export type UploadedFile = z.infer<typeof uploadedFileSchema>;
 
 type Token = Awaited<ReturnType<typeof fetchTokens>>[number];
 
