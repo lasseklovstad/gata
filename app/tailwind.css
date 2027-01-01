@@ -19,6 +19,9 @@
 
 @custom-variant aria-current (&[aria-current="page"]);
 
+/* The app installed on the home screen */
+@custom-variant standalone (@media (display-mode: standalone));
+
 @theme inline {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -243,6 +246,8 @@
 @media (display-mode: standalone) {
   html {
     overscroll-behavior-y: none;
+    /* Keeps what we scroll to below the sticky header */
+    scroll-padding-top: 5rem;
   }
 }
 
