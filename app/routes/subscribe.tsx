@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 
-import { deletePushSubscription, insertPushSubscription } from "~/.server/db/pushSubscriptions";
+import { insertPushSubscription, turnOffPushSubscription } from "~/.server/db/pushSubscriptions";
 import { getRequiredUser } from "~/utils/auth.server";
 import { badRequest } from "~/utils/responseUtils";
 
@@ -15,7 +15,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return { ok: true };
    }
    if (request.method === "DELETE") {
-      await deletePushSubscription(subscription.endpoint);
+      turnOffPushSubscription(loggedInUser.id, subscription.endpoint);
       return { ok: true };
    }
    return badRequest("Method not allowed");

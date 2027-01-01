@@ -17,16 +17,22 @@ import { RoleName } from "~/utils/roleUtils";
 
 export const insertPushSubscription = async (userId: string, endpoint: string, subscription: PushSubscriptionJSON) => {
    await db.insert(pushSubscriptions).values({ userId, subscription, endpoint });
-   await db.update(user).set({ pushLostAt: null }).where(eq(user.id, userId));
+   await db.update(user).set({ pushLostAt: null, pushTurnedOffAt: null }).where(eq(user.id, userId));
 };
 
-export const deletePushSubscription = async (endpoint: string) => {
-   await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
-};
+/** Turns push off on a device because the user asked for it */
+export const turnOffPushSubscription = (userId: string, endpoint: string) =>
+   db.transaction((tx) => {
+      tx.delete(pushSubscriptions)
+         .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)))
+         .run();
+      tx.update(user).set({ pushTurnedOffAt: new Date() }).where(eq(user.id, userId)).run();
+   });
 
 /**
  * Removes a subscription that the push service says no longer exists.
- * @returns whether it was the user's last device with push
+ * @returns whether the user lost push. They haven't if they have it on another device, or have turned it off themselves
+ * and this was an old device they no longer use
  */
 export const removeLostSubscription = (endpoint: string) =>
    db.transaction((tx) => {
@@ -39,8 +45,12 @@ export const removeLostSubscription = (endpoint: string) =>
       const { userId } = lost;
       const remaining = tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).all();
       if (remaining.length > 0) return false;
-      tx.update(user).set({ pushLostAt: new Date(), pushLostEmailedAt: null }).where(eq(user.id, userId)).run();
-      return true;
+      const { changes } = tx
+         .update(user)
+         .set({ pushLostAt: new Date(), pushLostEmailedAt: null })
+         .where(and(eq(user.id, userId), isNull(user.pushTurnedOffAt)))
+         .run();
+      return changes > 0;
    });
 
 /** Finds users who lost push after a time and haven't been emailed, and saves them as emailed so no one gets it twice */
@@ -57,9 +67,9 @@ export const claimPushLostEmails = (now: Date, lostAfter: Date) =>
       return users;
    });
 
-/** Makes emails that couldn't be sent available again */
-export const releasePushLostEmails = (userIds: string[]) =>
-   db.update(user).set({ pushLostEmailedAt: null }).where(inArray(user.id, userIds)).run();
+/** Makes an email that couldn't be sent available again */
+export const releasePushLostEmail = (userId: string) =>
+   db.update(user).set({ pushLostEmailedAt: null }).where(eq(user.id, userId)).run();
 
 export const getAllSubscriptions = async (notIncludedUser: string) => {
    return await db.select().from(pushSubscriptions).where(ne(pushSubscriptions.userId, notIncludedUser));

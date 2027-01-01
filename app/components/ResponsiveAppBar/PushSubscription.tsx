@@ -6,7 +6,7 @@ import { FormControl, FormDescription, FormItem, FormLabel } from "../ui/form";
 import { Switch } from "../ui/switch";
 
 export const PushSubscription = () => {
-   const { subscribe, subscription, unsubscribe } = usePushSubscriptionContext();
+   const { isSubscribing, subscribe, subscription, unsubscribe } = usePushSubscriptionContext();
 
    return (
       <>
@@ -24,6 +24,7 @@ export const PushSubscription = () => {
                   <Switch
                      {...props}
                      checked={subscription !== null}
+                     disabled={isSubscribing}
                      onCheckedChange={(checked) => {
                         if (checked) {
                            void subscribe();

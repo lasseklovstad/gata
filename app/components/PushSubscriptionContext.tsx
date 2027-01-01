@@ -1,12 +1,15 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { href, useFetcher } from "react-router";
 
 import type { action } from "~/routes/subscribe";
+import { getPushLostId } from "~/utils/pushLost";
 
 const pushSubscriptionContext = createContext<PushSubscriptionContext | undefined>(undefined);
 
 type PushSubscriptionContext = {
    subscription: PushSubscription | null;
+   /** Set when push has stopped working on this device. A new loss has a new id */
+   pushLostId: string | null;
    error: string;
    isSubscribing: boolean;
    subscribe: () => Promise<void>;
@@ -14,20 +17,27 @@ type PushSubscriptionContext = {
 };
 
 /** On iPhone, only the app on the home screen has push */
-export const isPushSupported = () =>
-   "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isPushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 type Props = {
    children: ReactNode;
    pwaPublicKey: string;
-   /** The server has no working subscription, even if the browser still has one */
-   isPushLost: boolean;
+   /** The logged in user's devices with push, according to the server */
+   pushEndpoints: string[];
+   pushLostAt: Date | null | undefined;
 };
 
-export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }: Props) => {
-   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints, pushLostAt }: Props) => {
+   // Undefined until the browser has answered
+   const [subscription, setSubscription] = useState<PushSubscription | null>();
    const [error, setError] = useState("");
    const [isSubscribing, setIsSubscribing] = useState(false);
+   const isSubscribingRef = useRef(false);
+   const pushLostId = getPushLostId({
+      browserEndpoint: subscription ? subscription.endpoint : subscription,
+      serverEndpoints: pushEndpoints,
+      pushLostAt,
+   });
 
    const fetcher = useFetcher<typeof action>();
 
@@ -48,6 +58,9 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }:
    const subscribe = async () => {
       // Keeps the message about what to do instead
       if (!isPushSupported()) return;
+      // Two at once would unsubscribe each other. A ref, since a second click can come before the next render
+      if (isSubscribingRef.current) return;
+      isSubscribingRef.current = true;
       setError("");
       setIsSubscribing(true);
       try {
@@ -73,6 +86,7 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }:
       } catch (error) {
          setError(error instanceof Error ? error.message : String(error));
       } finally {
+         isSubscribingRef.current = false;
          setIsSubscribing(false);
       }
    };
@@ -98,7 +112,14 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }:
 
    return (
       <pushSubscriptionContext.Provider
-         value={{ subscription: isPushLost ? null : subscription, error, isSubscribing, subscribe, unsubscribe }}
+         value={{
+            subscription: pushLostId ? null : (subscription ?? null),
+            pushLostId,
+            error,
+            isSubscribing,
+            subscribe,
+            unsubscribe,
+         }}
       >
          {children}
       </pushSubscriptionContext.Provider>

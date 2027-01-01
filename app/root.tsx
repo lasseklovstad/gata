@@ -25,6 +25,7 @@ import {
 import { z } from "zod";
 
 import type { Route } from "./+types/root";
+import { getSubscriptionByUserId } from "./.server/db/pushSubscriptions";
 import {
    getOptionalUserFromExternalUserId,
    getUserByName,
@@ -129,6 +130,9 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    return {
       sessionUser,
       loggedInUser,
+      pushEndpoints: loggedInUser
+         ? (await getSubscriptionByUserId(loggedInUser.id)).map(({ endpoint }) => endpoint)
+         : [],
       ENV: getEnv(),
    };
 };
@@ -184,7 +188,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
    throw badRequest("Invalid intent");
 };
 
-export default function App({ loaderData: { sessionUser, loggedInUser, ENV } }: Route.ComponentProps) {
+export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpoints, ENV } }: Route.ComponentProps) {
    useRevalidateOnFocus();
 
    const userId = loggedInUser?.id;
@@ -194,8 +198,12 @@ export default function App({ loaderData: { sessionUser, loggedInUser, ENV } }: 
    }, [userId]);
 
    return (
-      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} isPushLost={!!loggedInUser?.pushLostAt}>
-         {loggedInUser?.pushLostAt ? <PushLostDialog pushLostAt={loggedInUser.pushLostAt} /> : null}
+      <PushSubscriptionProvider
+         pwaPublicKey={ENV.PWA_PUBLIC_KEY}
+         pushEndpoints={pushEndpoints}
+         pushLostAt={loggedInUser?.pushLostAt}
+      >
+         {loggedInUser ? <PushLostDialog /> : null}
          <div className="flex flex-col min-h-lvh">
             <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />
             <main className="mb-8 max-w-[1000px] w-full me-auto ms-auto px-4">

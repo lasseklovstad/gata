@@ -7,7 +7,7 @@ import webpush, { type PushSubscription } from "web-push";
 
 import { sendPushLostEmails } from "./pushLostEmail";
 import { sendPushNotification } from "./pushNoticiationService";
-import { getSubscriptionByUserId, insertPushSubscription } from "../db/pushSubscriptions";
+import { getSubscriptionByUserId, insertPushSubscription, turnOffPushSubscription } from "../db/pushSubscriptions";
 import { getUser, insertOrUpdateExternalUser, insertUser } from "../db/user";
 
 type Email = { to: string; subject: string; html: string };
@@ -124,6 +124,44 @@ describe("when push no longer works on a device", () => {
 
       await sendPushLostEmails(new Date());
       await sendPushLostEmails(new Date());
+      expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
+   });
+
+   it("doesn't email twice when Resend accepted the email but the answer was lost", async () => {
+      const accepted = new Map<string, Email[]>();
+      let isAnswerLost = true;
+      // Like Resend, ignores emails with a key it has already accepted
+      server.use(
+         http.post<never, Email[]>("https://api.resend.com/emails/batch", async ({ request }) => {
+            const key = request.headers.get("Idempotency-Key")!;
+            if (!accepted.has(key)) accepted.set(key, await request.json());
+            return isAnswerLost ? HttpResponse.error() : HttpResponse.json({ data: [] });
+         })
+      );
+      const kari = await addUser("kari", ["410/phone"]);
+      const ola = await addUser("ola", ["410/laptop"]);
+      await notify(kari);
+      isAnswerLost = false;
+      await notify(ola);
+
+      const recipients = [...accepted.values()].flat().map(({ to }) => to);
+      expect(recipients.sort()).toEqual(["kari@example.com", "ola@example.com"]);
+   });
+
+   it("doesn't ask a user who turned push off, when an old device stops working", async () => {
+      const kari = await addUser("kari", ["410/old-phone", "201/new-phone"]);
+      turnOffPushSubscription(kari, "https://push.example.com/201/new-phone");
+      await notify(kari);
+      expect(emails).toEqual([]);
+      expect((await getUser(kari)).pushLostAt).toBeNull();
+      expect(await getSubscriptionByUserId(kari)).toEqual([]);
+   });
+
+   it("emails a user who turned push off and on again before it stopped working", async () => {
+      const kari = await addUser("kari", ["201/phone"]);
+      turnOffPushSubscription(kari, "https://push.example.com/201/phone");
+      await addDevice(kari, "410/phone");
+      await notify(kari);
       expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
    });
 
