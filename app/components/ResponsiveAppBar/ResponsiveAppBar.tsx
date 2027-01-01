@@ -39,7 +39,8 @@ export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser }: ResponsiveAppBarP
    };
 
    return (
-      <header className="bg-primary shadow-xl dark:bg-background dark:border-b dark:shadow-none">
+      // iOS blurs the top of an installed app, unless an element with a solid color is stuck there
+      <header className="bg-primary shadow-xl dark:bg-background dark:border-b dark:shadow-none standalone:sticky standalone:top-0 standalone:z-20">
          <div className="py-2 px-4 max-w-[1000px] w-full me-auto ms-auto">
             <div className="flex items-center">
                <Link to="/home" className="mr-2 hidden md:block">
