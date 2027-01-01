@@ -213,9 +213,11 @@ export const Composer = ({ usersWithSubscription, replyTo, setReplyTo, onSendErr
                      className:
                         "min-h-10 max-h-40 resize-none rounded-[1.25rem] border-0 bg-gray-200 dark:bg-muted focus-visible:ring-offset-0",
                      onPaste: (event) => {
-                        if (event.clipboardData.files.length > 0) {
+                        const { files, types } = event.clipboardData;
+                        // Excel and Word add a picture of the text that is copied
+                        if (files.length > 0 && !types.includes("text/plain")) {
                            event.preventDefault();
-                           attach(event.clipboardData.files);
+                           attach(files);
                         }
                      },
                   }}

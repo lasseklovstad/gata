@@ -95,7 +95,6 @@ export const action = async ({ request }: Route.ActionArgs) => {
    const formData = await request.formData();
    const intent = formData.get("intent");
 
-   // Before the notifications are sent, so those who have the page open don't have to wait for them
    const updateOpenPages = () => emitter.emit("chat");
 
    if (intent === "createMessage") {
@@ -117,7 +116,10 @@ export const action = async ({ request }: Route.ActionArgs) => {
          })),
       });
       updateOpenPages();
-      await notifyNewChatMessage(loggedInUser, { id, message, numberOfImages: files.length, replyToUserId });
+      // Not awaited, since a slow push service would make it look like the message wasn't sent
+      notifyNewChatMessage(loggedInUser, { id, message, numberOfImages: files.length, replyToUserId }).catch(
+         captureException
+      );
       return { ok: true };
    }
    if (intent === "likeMessage") {
@@ -126,7 +128,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       if (request.method === "POST") {
          await insertMessageLike(loggedInUser.id, messageId, type);
          updateOpenPages();
-         await notifyChatLike(loggedInUser, authorId, messageId, type);
+         notifyChatLike(loggedInUser, authorId, messageId, type).catch(captureException);
       } else {
          await deleteMessageLike(loggedInUser.id, messageId);
          updateOpenPages();

@@ -1,5 +1,6 @@
 import { Play, Reply, SmilePlus } from "lucide-react";
-import { Link } from "react-router";
+import { useState } from "react";
+import { Link, useRevalidator } from "react-router";
 
 import type { ChatMessage, ChatReader } from "~/.server/db/chat";
 import type { User } from "~/.server/db/user";
@@ -14,6 +15,7 @@ import { formatDateTime } from "~/utils/date.utils";
 import { getIsVideo, transformCloudflare } from "~/utils/file.utils";
 
 import type { GroupedMessage } from "./groupMessages";
+import { postToChat } from "./postToChat";
 import { getQuote } from "./quote";
 
 type Props = GroupedMessage & {
@@ -48,6 +50,21 @@ export const MessageBubble = ({
 }: Props) => {
    const isMine = message.userId === loggedInUser.id;
    const { replyTo, images } = message;
+   const { revalidate } = useRevalidator();
+   const [hasReactionError, setHasReactionError] = useState(false);
+
+   const react = async (body: FormData, method: "POST" | "DELETE") => {
+      setHasReactionError(false);
+      try {
+         await postToChat(body, method);
+      } catch {
+         setHasReactionError(true);
+         return;
+      }
+      // In case the live connection is down
+      await revalidate();
+   };
+
    return (
       <li id={`message-${message.id}`} className={isFirstInGroup ? "mt-4 first:mt-0" : "mt-0.5"}>
          {timeLabel ? (
@@ -152,6 +169,7 @@ export const MessageBubble = ({
                   likes={message.likes}
                   size="small"
                   icon={<SmilePlus className="size-5" />}
+                  onSubmit={(body, method) => void react(body, method)}
                />
                <Button type="button" variant="ghost" size="icon" onClick={onReply}>
                   <Reply className="size-5" />
@@ -159,6 +177,11 @@ export const MessageBubble = ({
                </Button>
             </div>
          </div>
+         {hasReactionError ? (
+            <Typography role="alert" className={cn("pt-1 text-xs text-destructive", isMine ? "text-right" : "pl-10")}>
+               Kunne ikke lagre reaksjonen. Prøv igjen.
+            </Typography>
+         ) : null}
          {lastReadBy.length > 0 ? (
             <div
                role="img"

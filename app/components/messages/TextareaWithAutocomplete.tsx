@@ -76,6 +76,7 @@ export const TextareaWithAutocomplete = ({
                displayValue={() => value}
                ref={ref}
                onKeyDown={(e) => {
+                  if (e.key === "Escape") setTrigger(null);
                   if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                   if (filteredPeople.length > 0) {
                      // Replaced by the name of the selected person
@@ -84,10 +85,9 @@ export const TextareaWithAutocomplete = ({
                   }
                   e.preventDefault();
                   if (!e.shiftKey && onEnter?.()) return;
-                  // Headless ui prevents the browser from adding the new line
-                  const textarea = e.currentTarget;
-                  textarea.setRangeText("\n", textarea.selectionStart, textarea.selectionEnd, "end");
-                  setValue(textarea.value);
+                  // Headless ui prevents the browser from adding the new line. Inserted as if it was typed, since React
+                  // doesn't notice that it's deleted again if the value is set directly.
+                  document.execCommand("insertText", false, "\n");
                }}
                onChange={(event) => {
                   // The one from the render is null until the second render, and then the first input would be lost

@@ -1,3 +1,7 @@
+import { createECDH, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { createServer, type AddressInfo, type Socket } from "node:net";
+
 import { expect } from "@playwright/test";
 
 import { ChatPage } from "../../pages/ChatPage";
@@ -93,6 +97,64 @@ test("Should put the message back when it can't be sent, so it can be sent again
    await expect(memberPage.getByRole("alert")).toBeHidden();
 });
 
+test("Should keep what is being written when a reaction can't be saved, so it can be tried again", async ({
+   memberPage,
+}) => {
+   const message = `Reager på denne ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.send(message);
+   await chat.pickImages(["public/apple-touch-icon.png"]);
+   await chat.inputMessage.fill("Et utkast");
+   // Also the page's own action, which is where a fetcher would send it
+   const isReaction = (url: URL) => url.pathname.startsWith("/chat");
+   await memberPage.route(isReaction, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback()
+   );
+
+   await chat.react(message, "Hjerte");
+   await expect(chat.getMessage(message).getByRole("alert")).toHaveText("Kunne ikke lagre reaksjonen. Prøv igjen.");
+   await expect(chat.inputMessage).toHaveValue("Et utkast");
+   await expect(chat.selectedImages).toHaveCount(1);
+
+   await memberPage.unroute(isReaction);
+   const reactions = chat.getMessage(message).getByRole("list", { name: "Reaksjoner" });
+   await chat.react(message, "Hjerte");
+   await expect(reactions).toContainText("1");
+   await expect(chat.getMessage(message).getByRole("alert")).toBeHidden();
+   // Choosing the same one again removes it
+   await chat.react(message, "Hjerte");
+   await expect(reactions).toBeHidden();
+});
+
+test("Should not wait for a slow push service when a message is sent", async ({ memberPage, adminPage }) => {
+   // Accepts the connection, but never answers
+   const pushService = createServer().listen(0);
+   await once(pushService, "listening");
+   const endpoint = `https://localhost:${(pushService.address() as AddressInfo).port}/push`;
+   const keys = {
+      p256dh: createECDH("prime256v1").generateKeys("base64url"),
+      auth: randomBytes(16).toString("base64url"),
+   };
+   await adminPage.request.post("/subscribe", { data: { endpoint, keys } });
+   try {
+      const chat = ChatPage(memberPage);
+      await chat.goto();
+      const connected = once(pushService, "connection");
+      const sent = memberPage.waitForResponse(
+         (response) => response.request().postData()?.includes("createMessage") ?? false,
+         { timeout: 5000 }
+      );
+      await chat.send(`Treg varsling ${Date.now()}`);
+      const [socket] = (await connected) as [Socket];
+      expect((await sent).ok()).toBe(true);
+      socket.destroy();
+   } finally {
+      await adminPage.request.delete("/subscribe", { data: { endpoint } });
+      pushService.close();
+   }
+});
+
 test("Should keep what is being written when a new message can't be marked as read", async ({
    memberPage,
    adminPage,
@@ -143,6 +205,22 @@ test("Should keep a picture pasted during an upload for the next message", async
    await expect(memberPage.getByRole("button", { name: "Fjern skjermbilde.png" })).toBeVisible();
 });
 
+test("Should paste the text when the clipboard also has a picture of it, like from Excel", async ({ memberPage }) => {
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await memberPage.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+   await memberPage.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      const picture = await new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!)));
+      const text = new Blob(["Øl\t50"], { type: "text/plain" });
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text, "image/png": picture })]);
+   });
+
+   await chat.inputMessage.press("ControlOrMeta+v");
+   await expect(chat.inputMessage).toHaveValue("Øl\t50");
+   await expect(chat.selectedImages).toHaveCount(0);
+});
+
 test("Should tag a member when choosing them with Enter, without sending the message", async ({
    memberPage,
    adminPage,
@@ -165,6 +243,16 @@ test("Should tag a member when choosing them with Enter, without sending the mes
    await chat.buttonSend.click();
    await expect(chat.inputMessage).toHaveValue("");
    await expect(memberPage.getByRole("option")).toHaveCount(0);
+
+   // Escape closes the list, and then Enter sends the message
+   const text = `Vi ses ${Date.now()} @`;
+   await chat.inputMessage.pressSequentially(text);
+   await expect(memberPage.getByRole("option", { name: env.adminUsername })).toBeVisible();
+   await chat.inputMessage.press("Escape");
+   await expect(memberPage.getByRole("option")).toHaveCount(0);
+   await chat.inputMessage.press("Enter");
+   await expect(chat.getMessage(text)).toBeVisible();
+   await expect(chat.inputMessage).toHaveValue("");
 
    await adminPage.request.delete("/subscribe", { data: { endpoint: "http://localhost:9/push" } });
 });
@@ -314,6 +402,23 @@ test("Should keep the text in the field, and add the new line where the cursor i
 
    await chat.inputMessage.press("Escape");
    await expect(chat.inputMessage).toHaveValue("Hei\npå der\n");
+});
+
+test("Should not send a new line that is deleted again", async ({ memberPage }) => {
+   const text = `${Date.now()} der`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.inputMessage.fill(text);
+   for (let i = 0; i < " der".length; i++) {
+      await chat.inputMessage.press("ArrowLeft");
+   }
+
+   await chat.inputMessage.press("Shift+Enter");
+   await chat.inputMessage.press("Backspace");
+   await expect(chat.inputMessage).toHaveValue(text);
+   const sent = memberPage.waitForRequest((request) => request.postData()?.includes("createMessage") ?? false);
+   await chat.inputMessage.press("Enter");
+   expect((await sent).postData()).toContain(text);
 });
 
 test("Should not let someone who isn't a member read the chat", async ({ nonMemberPage }) => {

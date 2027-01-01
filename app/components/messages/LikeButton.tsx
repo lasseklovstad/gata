@@ -20,6 +20,8 @@ type Props = {
    actionPath?: string;
    inline?: boolean;
    icon?: ReactNode;
+   /** Used instead of a fetcher when an error must not replace the whole page */
+   onSubmit?: (body: FormData, method: "POST" | "DELETE") => void;
 };
 
 export const LikeButton = ({
@@ -33,19 +35,22 @@ export const LikeButton = ({
    actionPath,
    inline = false,
    icon,
+   onSubmit,
 }: Props) => {
    const fetcher = useFetcher();
    // Not undefined, since the toggle group then remembers the last clicked type itself
    const selectedLikeType = likes.find((like) => like.userId === loggedInUserId)?.type ?? "";
 
    const submitLike = (type: string) => {
-      if (!type) {
-         void fetcher.submit(
-            { type: "thumbsUp", intent, [targetIdKey]: targetId },
-            { method: "DELETE", action: actionPath }
-         );
+      const method = type ? "POST" : "DELETE";
+      const body = new FormData();
+      body.set("type", type || "thumbsUp");
+      body.set("intent", intent);
+      body.set(targetIdKey, String(targetId));
+      if (onSubmit) {
+         onSubmit(body, method);
       } else {
-         void fetcher.submit({ type, intent, [targetIdKey]: targetId }, { method: "POST", action: actionPath });
+         void fetcher.submit(body, { method, action: actionPath });
       }
    };
 
