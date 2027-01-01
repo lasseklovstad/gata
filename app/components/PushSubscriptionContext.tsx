@@ -8,13 +8,22 @@ const pushSubscriptionContext = createContext<PushSubscriptionContext | undefine
 type PushSubscriptionContext = {
    subscription: PushSubscription | null;
    error: string;
+   isSubscribing: boolean;
    subscribe: () => Promise<void>;
    unsubscribe: () => Promise<void>;
 };
 
-export const PushSubscriptionProvider = ({ children, pwaPublicKey }: { children: ReactNode; pwaPublicKey: string }) => {
+type Props = {
+   children: ReactNode;
+   pwaPublicKey: string;
+   /** The server has no working subscription, even if the browser still has one */
+   isPushLost: boolean;
+};
+
+export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }: Props) => {
    const [subscription, setSubscription] = useState<PushSubscription | null>(null);
    const [error, setError] = useState("");
+   const [isSubscribing, setIsSubscribing] = useState(false);
 
    const fetcher = useFetcher<typeof action>();
 
@@ -33,26 +42,33 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey }: { children:
    }, []);
 
    const subscribe = async () => {
-      await navigator.serviceWorker.ready.then((registration) => {
-         registration.pushManager
-            .subscribe({
-               userVisibleOnly: true,
-               applicationServerKey: pwaPublicKey,
-            })
-            .then(async (subscription) => {
-               setSubscription(subscription);
-
-               await fetcher.submit(JSON.stringify(subscription), {
-                  action: "/subscribe",
-                  encType: "application/json",
-                  preventScrollReset: true,
-                  method: "POST",
-               });
-            })
-            .catch((error) => {
-               setError(String(error));
-            });
-      });
+      setError("");
+      setIsSubscribing(true);
+      try {
+         // First, since Safari and Firefox only ask right after a click
+         const permission = await Notification.requestPermission();
+         if (permission !== "granted") {
+            throw new Error("Du har ikke gitt tillatelse til notifikasjoner.");
+         }
+         const { pushManager } = await navigator.serviceWorker.ready;
+         // The browser can keep a subscription that no longer works, and would return the same one again
+         await (await pushManager.getSubscription())?.unsubscribe();
+         const newSubscription = await pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: pwaPublicKey,
+         });
+         await fetcher.submit(JSON.stringify(newSubscription), {
+            action: "/subscribe",
+            encType: "application/json",
+            preventScrollReset: true,
+            method: "POST",
+         });
+         setSubscription(newSubscription);
+      } catch (error) {
+         setError(error instanceof Error ? error.message : String(error));
+      } finally {
+         setIsSubscribing(false);
+      }
    };
 
    const unsubscribe = async () => {
@@ -74,7 +90,9 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey }: { children:
    };
 
    return (
-      <pushSubscriptionContext.Provider value={{ subscription, error, subscribe, unsubscribe }}>
+      <pushSubscriptionContext.Provider
+         value={{ subscription: isPushLost ? null : subscription, error, isSubscribing, subscribe, unsubscribe }}
+      >
          {children}
       </pushSubscriptionContext.Provider>
    );

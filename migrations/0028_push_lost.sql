@@ -1,0 +1,1 @@
+ALTER TABLE `gata_user` ADD `push_lost_at` text;

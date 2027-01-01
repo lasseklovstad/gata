@@ -1,0 +1,114 @@
+import { createECDH, randomBytes } from "node:crypto";
+
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import webpush, { type PushSubscription } from "web-push";
+
+import { sendPushNotification } from "./pushNoticiationService";
+import { getSubscriptionByUserId, insertPushSubscription } from "../db/pushSubscriptions";
+import { getUser, insertOrUpdateExternalUser, insertUser } from "../db/user";
+
+type Email = { to: string; subject: string; html: string };
+
+let emails: Email[] = [];
+
+/** The device decides what the push service answers, like https://push.example.com/410/phone */
+const server = setupServer(
+   http.post<{ status: string }>(
+      "https://push.example.com/:status/:device",
+      ({ params }) => new HttpResponse(null, { status: Number(params.status) })
+   ),
+   http.post<never, Email[]>("https://api.resend.com/emails/batch", async ({ request }) => {
+      emails.push(...(await request.json()));
+      return HttpResponse.json({ data: [] });
+   })
+);
+
+beforeAll(() => {
+   const { publicKey, privateKey } = webpush.generateVAPIDKeys();
+   vi.stubEnv("PWA_PUBLIC_KEY", publicKey);
+   vi.stubEnv("PWA_PRIVATE_KEY", privateKey);
+   vi.stubEnv("APP_ORIGIN", "https://gata.example.com");
+   server.listen({ onUnhandledFrame: "error" });
+});
+beforeEach(() => {
+   emails = [];
+});
+afterAll(() => {
+   server.close();
+   vi.unstubAllEnvs();
+});
+
+const addDevice = (userId: string, path: string) => {
+   const endpoint = `https://push.example.com/${path}`;
+   const p256dh = createECDH("prime256v1").generateKeys("base64url");
+   return insertPushSubscription(userId, endpoint, {
+      endpoint,
+      keys: { p256dh, auth: randomBytes(16).toString("base64url") },
+   });
+};
+
+const addUser = async (name: string, devices: string[]) => {
+   await insertOrUpdateExternalUser({ id: name, email: `${name}@example.com`, name, photo: undefined });
+   const userId = await insertUser(name);
+   for (const device of devices) await addDevice(userId, device);
+   return userId;
+};
+
+const notify = async (...userIds: string[]) => {
+   const subscriptions = (await Promise.all(userIds.map(getSubscriptionByUserId))).flat();
+   await sendPushNotification(
+      subscriptions.map((s) => s.subscription as PushSubscription),
+      { body: "Hei" }
+   );
+};
+
+describe("when push no longer works on a device", () => {
+   it.each([404, 410])("emails the user how to turn it on again (%i)", async (status) => {
+      const kari = await addUser("kari", [`${status}/phone`]);
+      const ola = await addUser("ola", ["201/phone"]);
+
+      await notify(kari, ola);
+
+      expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
+      expect(emails[0].html).toContain('href="https://gata.example.com/home"');
+      expect((await getUser(kari)).pushLostAt).toBeInstanceOf(Date);
+      expect((await getUser(ola)).pushLostAt).toBeNull();
+   });
+
+   it("sends one email when several devices stop working at once", async () => {
+      const kari = await addUser("kari", ["410/phone", "410/laptop"]);
+      await notify(kari);
+      expect(emails).toHaveLength(1);
+   });
+
+   it("sends one email when several notifications fail at once", async () => {
+      const kari = await addUser("kari", ["410/phone"]);
+      await Promise.all([notify(kari), notify(kari)]);
+      expect(emails).toHaveLength(1);
+   });
+
+   it("doesn't bother a user who still has push on another device", async () => {
+      const kari = await addUser("kari", ["410/old-phone", "201/new-phone"]);
+      await notify(kari);
+      expect(emails).toEqual([]);
+      expect((await getUser(kari)).pushLostAt).toBeNull();
+   });
+
+   it("doesn't ask the user to turn it on again after a temporary error", async () => {
+      const kari = await addUser("kari", ["503/phone"]);
+      await notify(kari);
+      expect(emails).toEqual([]);
+      expect(await getSubscriptionByUserId(kari)).toHaveLength(1);
+   });
+
+   it("emails again if it stops working after it was turned on again", async () => {
+      const kari = await addUser("kari", ["410/phone"]);
+      await notify(kari);
+      await addDevice(kari, "410/phone-again");
+      expect((await getUser(kari)).pushLostAt).toBeNull();
+      await notify(kari);
+      expect(emails).toHaveLength(2);
+   });
+});

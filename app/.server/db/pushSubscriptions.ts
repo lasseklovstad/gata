@@ -5,6 +5,7 @@ import { db } from "db/config.server";
 import {
    eventOrganizer,
    eventParticipants,
+   externalUser,
    messageReplies,
    messages,
    pushSubscriptions,
@@ -16,11 +17,36 @@ import { RoleName } from "~/utils/roleUtils";
 
 export const insertPushSubscription = async (userId: string, endpoint: string, subscription: PushSubscriptionJSON) => {
    await db.insert(pushSubscriptions).values({ userId, subscription, endpoint });
+   await db.update(user).set({ pushLostAt: null }).where(eq(user.id, userId));
 };
 
 export const deletePushSubscription = async (endpoint: string) => {
    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
 };
+
+/**
+ * Removes a subscription that the push service says no longer exists.
+ * @returns the email of the user if it was their last device with push, so each loss is only returned once
+ */
+export const removeLostSubscription = (endpoint: string) =>
+   db.transaction((tx) => {
+      const lost = tx
+         .delete(pushSubscriptions)
+         .where(eq(pushSubscriptions.endpoint, endpoint))
+         .returning({ userId: pushSubscriptions.userId })
+         .get();
+      if (!lost) return undefined;
+      const { userId } = lost;
+      const remaining = tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).all();
+      if (remaining.length > 0) return undefined;
+      tx.update(user).set({ pushLostAt: new Date() }).where(eq(user.id, userId)).run();
+      return tx
+         .select({ email: externalUser.email })
+         .from(user)
+         .innerJoin(externalUser, eq(externalUser.id, user.primaryExternalUserId))
+         .where(eq(user.id, userId))
+         .get()?.email;
+   });
 
 export const getAllSubscriptions = async (notIncludedUser: string) => {
    return await db.select().from(pushSubscriptions).where(ne(pushSubscriptions.userId, notIncludedUser));
