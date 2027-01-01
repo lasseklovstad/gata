@@ -51,16 +51,17 @@ export const MessageBubble = ({
    const isMine = message.userId === loggedInUser.id;
    const { replyTo, images } = message;
    const { revalidate } = useRevalidator();
-   const [hasReactionError, setHasReactionError] = useState(false);
+   const [reactionState, setReactionState] = useState<"idle" | "saving" | "failed">("idle");
 
    const react = async (body: FormData, method: "POST" | "DELETE") => {
-      setHasReactionError(false);
+      setReactionState("saving");
       try {
          await postToChat(body, method);
       } catch {
-         setHasReactionError(true);
+         setReactionState("failed");
          return;
       }
+      setReactionState("idle");
       // In case the live connection is down
       await revalidate();
    };
@@ -158,6 +159,7 @@ export const MessageBubble = ({
                   "flex shrink-0 self-center text-muted-foreground transition-opacity",
                   isMine && "flex-row-reverse",
                   !isSelected &&
+                     reactionState !== "saving" &&
                      "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
                )}
             >
@@ -170,6 +172,7 @@ export const MessageBubble = ({
                   size="small"
                   icon={<SmilePlus className="size-5" />}
                   onSubmit={(body, method) => void react(body, method)}
+                  isSubmitting={reactionState === "saving"}
                />
                <Button type="button" variant="ghost" size="icon" onClick={onReply}>
                   <Reply className="size-5" />
@@ -177,7 +180,7 @@ export const MessageBubble = ({
                </Button>
             </div>
          </div>
-         {hasReactionError ? (
+         {reactionState === "failed" ? (
             <Typography role="alert" className={cn("pt-1 text-xs text-destructive", isMine ? "text-right" : "pl-10")}>
                Kunne ikke lagre reaksjonen. Prøv igjen.
             </Typography>

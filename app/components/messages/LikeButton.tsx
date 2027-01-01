@@ -22,6 +22,8 @@ type Props = {
    icon?: ReactNode;
    /** Used instead of a fetcher when an error must not replace the whole page */
    onSubmit?: (body: FormData, method: "POST" | "DELETE") => void;
+   /** Used together with `onSubmit` */
+   isSubmitting?: boolean;
 };
 
 export const LikeButton = ({
@@ -36,6 +38,7 @@ export const LikeButton = ({
    inline = false,
    icon,
    onSubmit,
+   isSubmitting = false,
 }: Props) => {
    const fetcher = useFetcher();
    // Not undefined, since the toggle group then remembers the last clicked type itself
@@ -87,7 +90,7 @@ export const LikeButton = ({
                variant={size === "normal" ? "outline-solid" : "ghost"}
                size={size === "normal" ? "sm" : "icon"}
                className="flex gap-1"
-               isLoading={fetcher.state !== "idle"}
+               isLoading={isSubmitting || fetcher.state !== "idle"}
             >
                {icon ?? <ThumbsUp className={size === "normal" ? "size-6" : "size-4"} />}
                <span className={size === "normal" ? "" : "sr-only"}>Liker</span>

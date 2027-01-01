@@ -137,11 +137,14 @@ test("Should tell that a reaction or message wasn't sent when the connection han
    await memberPage.route("**/chat/action", () => {});
 
    await chat.react(message, "Hjerte");
+   const spinner = chat.getMessage(message).locator(".animate-spin");
+   await expect(spinner).toBeVisible();
    await chat.inputMessage.fill(draft);
    await chat.inputMessage.press("Enter");
    await expect(chat.inputMessage).toHaveValue("");
 
    await expect(chat.getMessage(message).getByRole("alert")).toBeVisible({ timeout: 15_000 });
+   await expect(spinner).toBeHidden();
    await expect(memberPage.getByText("Kunne ikke sende meldingen. Prøv igjen.")).toBeVisible();
    await expect(chat.inputMessage).toHaveValue(draft);
 });
