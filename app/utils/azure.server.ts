@@ -1,4 +1,6 @@
 type SASinput = {
+   /** Address of the storage account */
+   endpoint: string;
    accountKey: string;
    accountName: string;
    containerName: string;
@@ -111,8 +113,7 @@ const getSASqueryParams = async (input: SASinput) => {
 };
 
 const createBlobSas = async (input: SASinput) => {
-   const url = [input.containerName, input.blobName].filter((el) => el).join("/");
-   const storageUri = new URL(url, `https://${input.accountName}.blob.core.windows.net`);
+   const storageUri = new URL([input.endpoint, input.containerName, input.blobName].filter((el) => el).join("/"));
    const queryParams = await getSASqueryParams(input);
 
    storageUri.search = queryParams;

@@ -12,7 +12,7 @@ test("Should tell how a photo becomes the cover until the event has one", async 
    const eventPath = new URL(response.url()).pathname;
    const cloudId = `${Date.now()}-cover`;
 
-   // A file in the app itself, since uploading needs a real Azure account
+   // A file in the app itself, which is faster than uploading
    await memberPage.request.post(`${eventPath}/images`, {
       form: {
          intent: "upload-media",

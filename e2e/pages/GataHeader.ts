@@ -32,7 +32,7 @@ export class GataHeader {
       await expect(this.menu).toBeHidden();
    }
 
-   async clickMenuItem(name: "Min side") {
+   async clickMenuItem(name: "Min side" | "Rediger profil") {
       await this.menuButton.click();
       await this.page.getByRole("menuitem", { name }).click();
    }

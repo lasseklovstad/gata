@@ -18,6 +18,7 @@ cd ../gata-<name> && pnpm install --frozen-lockfile
 - Always: `pnpm typecheck` and `pnpm lint`. Server/DB logic: `pnpm test:ci <path>` (vitest against a real SQLite DB, don't mock it).
 - Routes/UI: e2e against a production build (rebuild after every change, and stop your own old server first):
   `pnpm build && SKIP_SETUP=true NODE_ENV=production pnpm exec playwright test e2e/tests/<role>`
+- E2e needs Docker: uploads go to Azurite, which Playwright starts (`e2e/azurite.mjs`).
 - Full e2e on a fresh DB: `pnpm build && rm -f sqlite.db *StorageState.json && NODE_ENV=production pnpm exec playwright test`
 
 # Letting the user test the app
