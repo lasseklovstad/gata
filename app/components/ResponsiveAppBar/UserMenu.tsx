@@ -66,8 +66,9 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
 
    const handleSubmit = async (formData: FormData) => {
       if (!loggedInUser) return;
+      // An empty file when no image is chosen
       const originalImageFile = formData.get("picture") as File | null;
-      if (originalImageFile && area) {
+      if (originalImageFile?.size && area) {
          const croppedImage = await getCroppedImg(URL.createObjectURL(originalImageFile), area);
          if (!croppedImage) {
             throw new Error("Could not crop image");

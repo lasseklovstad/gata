@@ -11,7 +11,7 @@ const createEvent = async (page: Page, title: string) => {
    return new URL(response.url()).pathname;
 };
 
-/** Registers a file in the app itself, since uploading needs a real Azure account */
+/** Registers a file in the app itself, which is faster than uploading and gives a known address */
 const addImage = async (page: Page, eventPath: string, url: string, type = "image/png") => {
    const cloudId = `${Date.now()}${url}`;
    await page.request.post(`${eventPath}/images`, {
@@ -144,5 +144,24 @@ test("Should change video with the arrow keys after using the video", async ({ m
    await memberPage.keyboard.press("ArrowRight");
    await expect(video.locator("source")).toHaveAttribute("src", sources[2]);
 
+   await deleteImagesAndEvent(memberPage, eventPath, cloudIds);
+});
+
+test("Should upload images to an event", async ({ memberPage }) => {
+   const eventPath = await createEvent(memberPage, "Tur med opplasting");
+   await memberPage.goto(`${eventPath}/images`);
+   await memberPage
+      .getByRole("main")
+      .locator("input[type=file]")
+      .setInputFiles(["public/apple-touch-icon.png", "public/favicon-96x96.png"]);
+
+   const images = memberPage.getByRole("button", { name: "Se bilde i fullskjerm" }).locator("img");
+   await expect(images).toHaveCount(2);
+   const getWidths = () =>
+      images.evaluateAll((elements) => elements.map((element) => (element as HTMLImageElement).naturalWidth).sort());
+   await expect.poll(getWidths).toEqual([180, 96]);
+
+   const sources = await images.evaluateAll((elements) => elements.map((element) => element.getAttribute("src")!));
+   const cloudIds = sources.map((source) => source.split("/").at(-1)!);
    await deleteImagesAndEvent(memberPage, eventPath, cloudIds);
 });

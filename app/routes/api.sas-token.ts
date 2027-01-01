@@ -15,6 +15,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    const userId = z.string().nullable().parse(searchParams.get("userId"));
    const numberOfFiles = z.coerce.number().max(100).parse(searchParams.get("numberOfFiles"));
    await getRequiredUser(request);
+   const endpoint = process.env.AZURE_BLOB_ENDPOINT ?? `https://${process.env.AZURE_BLOB_NAME}.blob.core.windows.net`;
    const containerName = process.env.NODE_ENV === "production" ? "gata" : "gata-local";
 
    return Promise.all(
@@ -26,15 +27,16 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
             return {
                id,
                token: await createBlobSas({
+                  endpoint,
                   accountKey: process.env.AZURE_BLOB_KEY,
                   accountName: process.env.AZURE_BLOB_NAME,
                   containerName,
                   blobName,
                   permissions: "c", // create, no overwrite
                   expiresOn: new Date(new Date().valueOf() + expireInMs),
-                  protocol: "https",
+                  protocol: endpoint.startsWith("http://") ? "https,http" : "https",
                }),
-               url: `https://${process.env.AZURE_BLOB_NAME}.blob.core.windows.net/${containerName}/${blobName}`,
+               url: `${endpoint}/${containerName}/${blobName}`,
             };
          })
    );
