@@ -9,7 +9,7 @@ import { BlobServiceClient, StorageSharedKeyCredential } from "@azure/storage-bl
 
 import { azuriteAccount, getAzuriteEndpoint } from "./azuriteConfig.mjs";
 
-// Started by Playwright, so files can be uploaded in e2e without an Azure account. Needs Docker, since installing
+// Started by Playwright, and when the user tests the app, so files can be uploaded without an Azure account. Needs Docker, since installing
 // Azurite from npm changes which versions the app itself gets.
 const IMAGE = "mcr.microsoft.com/azure-storage/azurite:3.35.0";
 
