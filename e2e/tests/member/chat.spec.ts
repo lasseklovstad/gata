@@ -127,6 +127,25 @@ test("Should keep what is being written when a reaction can't be saved, so it ca
    await expect(reactions).toBeHidden();
 });
 
+test("Should tell that a reaction or message wasn't sent when the connection hangs", async ({ memberPage }) => {
+   const message = `Før tunnelen ${Date.now()}`;
+   const draft = `I tunnelen ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.send(message);
+   // Never answered
+   await memberPage.route("**/chat/action", () => {});
+
+   await chat.react(message, "Hjerte");
+   await chat.inputMessage.fill(draft);
+   await chat.inputMessage.press("Enter");
+   await expect(chat.inputMessage).toHaveValue("");
+
+   await expect(chat.getMessage(message).getByRole("alert")).toBeVisible({ timeout: 15_000 });
+   await expect(memberPage.getByText("Kunne ikke sende meldingen. Prøv igjen.")).toBeVisible();
+   await expect(chat.inputMessage).toHaveValue(draft);
+});
+
 test("Should not wait for a slow push service when a message is sent", async ({ memberPage, adminPage }) => {
    // Accepts the connection, but never answers
    const pushService = createServer().listen(0);
