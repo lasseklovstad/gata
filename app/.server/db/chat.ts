@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, gt, gte, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 
 import { db } from "db/config.server";
-import { chatImages, chatMessages, cloudinaryImage, messages, user } from "db/schema";
+import { chatImages, chatMessages, cloudinaryImage, messages, role, user, userRoles } from "db/schema";
+import { RoleName } from "~/utils/roleUtils";
 
 const withUser = { user: { columns: { name: true, picture: true } } } as const;
 
@@ -66,14 +67,40 @@ export const getNumberOfUnreadChatMessages = async (userId: string, lastReadMess
    return unread.count;
 };
 
-/** Never goes back, since a phone and a computer can have the chat open at the same time */
+export type ChatReader = Awaited<ReturnType<typeof getChatReaders>>[number];
+
+/** How far the other members have read */
+export const getChatReaders = async (notIncludedUser: string) => {
+   const readers = await db
+      // A user can have the same role twice
+      .selectDistinct({
+         id: user.id,
+         name: user.name,
+         picture: user.picture,
+         lastReadMessageId: user.chatLastReadMessageId,
+      })
+      .from(user)
+      .innerJoin(userRoles, eq(userRoles.usersId, user.id))
+      .innerJoin(role, eq(role.id, userRoles.roleId))
+      .where(
+         and(eq(role.roleName, RoleName.Member), ne(user.id, notIncludedUser), isNotNull(user.chatLastReadMessageId))
+      )
+      .orderBy(asc(user.name));
+   return readers.map((reader) => ({ ...reader, lastReadMessageId: reader.lastReadMessageId ?? 0 }));
+};
+
+/**
+ * Never goes back, since a phone and a computer can have the chat open at the same time
+ * @returns false if the user had already read it
+ */
 export const markChatAsRead = async (userId: string, messageId: number) => {
-   await db
+   const { changes } = await db
       .update(user)
       .set({ chatLastReadMessageId: messageId })
       .where(
          and(eq(user.id, userId), or(isNull(user.chatLastReadMessageId), lt(user.chatLastReadMessageId, messageId)))
       );
+   return changes > 0;
 };
 
 type NewChatMessage = {

@@ -10,6 +10,7 @@ import {
    getChatLimitToInclude,
    getChatMessageAuthorId,
    getChatMessages,
+   getChatReaders,
    getNumberOfChatMessages,
    insertChatMessage,
    markChatAsRead,
@@ -38,6 +39,7 @@ import type { Route } from "./+types/route";
 import { Composer } from "./Composer";
 import { groupMessages } from "./groupMessages";
 import { MessageBubble } from "./MessageBubble";
+import { getLastReadBy, getReadBy } from "./readReceipts";
 import { useMarkAsRead } from "./useMarkAsRead";
 
 const MESSAGES_PER_PAGE = 50;
@@ -61,15 +63,17 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       searchParams.limit,
       searchParams.messageId ? await getChatLimitToInclude(searchParams.messageId) : 0
    );
-   const [messages, numberOfMessages, usersWithSubscription] = await Promise.all([
+   const [messages, numberOfMessages, usersWithSubscription, readers] = await Promise.all([
       getChatMessages(limit),
       getNumberOfChatMessages(),
       getMembersWithSubscription(loggedInUser.id),
+      getChatReaders(loggedInUser.id),
    ]);
    return {
       messages,
       nextLimit: numberOfMessages > limit ? limit + MESSAGES_PER_PAGE : undefined,
       usersWithSubscription,
+      readers,
       loggedInUser,
       today: getDateInNorway(new Date()),
    };
@@ -137,7 +141,9 @@ export const action = async ({ request }: Route.ActionArgs) => {
    if (intent === "markAsRead") {
       const { messageId } = markAsReadSchema.parse(formData);
       await requireChatMessage(messageId);
-      await markChatAsRead(loggedInUser.id, messageId);
+      if (await markChatAsRead(loggedInUser.id, messageId)) {
+         updateOpenPages();
+      }
       return { ok: true };
    }
    if (intent === "updateSubscribed") {
@@ -149,7 +155,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
 };
 
 export default function Chat({
-   loaderData: { messages, nextLimit, usersWithSubscription, loggedInUser, today },
+   loaderData: { messages, nextLimit, usersWithSubscription, readers, loggedInUser, today },
 }: Route.ComponentProps) {
    useLiveLoader();
    const scrollRef = useRef<HTMLDivElement>(null);
@@ -231,10 +237,13 @@ export default function Chat({
                   </Typography>
                ) : null}
                <ul aria-label="Meldinger">
-                  {groupMessages(messages, today).map((groupedMessage) => (
+                  {groupMessages(messages, today).map((groupedMessage, index) => (
                      <MessageBubble
                         key={groupedMessage.message.id}
                         {...groupedMessage}
+                        readBy={getReadBy(groupedMessage.message, readers)}
+                        lastReadBy={getLastReadBy(groupedMessage.message, messages.at(index + 1), readers)}
+                        isNewest={groupedMessage.message.id === newest?.id}
                         loggedInUser={loggedInUser}
                         isFocused={groupedMessage.message.id.toString() === focusMessageId}
                         isSelected={groupedMessage.message.id === selectedMessageId}

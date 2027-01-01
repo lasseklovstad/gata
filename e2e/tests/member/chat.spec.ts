@@ -135,6 +135,25 @@ test("Should show how many messages are unread until the chat is opened", async 
    await expect(chatLink).toHaveAccessibleName("Prat");
 });
 
+test("Should show when another member has read a message, without reloading", async ({ memberPage, adminPage }) => {
+   const message = `Har du lest denne? ${Date.now()}`;
+   const memberChat = ChatPage(memberPage);
+   await adminPage.goto("/home");
+   await memberChat.goto();
+
+   await memberChat.send(message);
+   await expect(memberChat.getMessage(message)).toContainText("Sendt");
+
+   await adminPage.goto("/chat");
+   await expect(
+      memberChat.getMessage(message).getByRole("img", { name: `Lest av ${env.adminUsername}` })
+   ).toBeVisible();
+   await expect(memberChat.getMessage(message)).not.toContainText("Sendt");
+
+   await memberChat.getMessage(message).getByText(message).click();
+   await expect(memberChat.getMessage(message)).toContainText(`Lest av ${env.adminUsername}`);
+});
+
 test("Should make the field taller for each line, and small again when the message is sent", async ({ memberPage }) => {
    const text = `Siste linje ${Date.now()}`;
    const chat = ChatPage(memberPage);

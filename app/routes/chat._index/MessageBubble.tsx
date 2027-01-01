@@ -1,7 +1,7 @@
 import { Play, Reply, SmilePlus } from "lucide-react";
 import { Link } from "react-router";
 
-import type { ChatMessage } from "~/.server/db/chat";
+import type { ChatMessage, ChatReader } from "~/.server/db/chat";
 import type { User } from "~/.server/db/user";
 import { AvatarUser } from "~/components/AvatarUser";
 import { LikeButton } from "~/components/messages/LikeButton";
@@ -17,6 +17,11 @@ import type { GroupedMessage } from "./groupMessages";
 import { getQuote } from "./quote";
 
 type Props = GroupedMessage & {
+   /** Everyone who has read it */
+   readBy: ChatReader[];
+   /** Those who haven't read anything newer */
+   lastReadBy: ChatReader[];
+   isNewest: boolean;
    loggedInUser: User;
    isFocused: boolean;
    /** Shows the time and the buttons on a phone, where there is no mouse to hover with */
@@ -31,6 +36,9 @@ export const MessageBubble = ({
    timeLabel,
    isFirstInGroup,
    isLastInGroup,
+   readBy,
+   lastReadBy,
+   isNewest,
    loggedInUser,
    isFocused,
    isSelected,
@@ -123,6 +131,8 @@ export const MessageBubble = ({
                {isSelected ? (
                   <Typography variant="mutedText" className="px-3 text-xs">
                      {formatDateTime(message.dateTime)}
+                     {" · "}
+                     {readBy.length > 0 ? getReadByText(readBy) : "Ikke lest av andre enda"}
                   </Typography>
                ) : null}
             </div>
@@ -149,9 +159,28 @@ export const MessageBubble = ({
                </Button>
             </div>
          </div>
+         {lastReadBy.length > 0 ? (
+            <div
+               role="img"
+               aria-label={getReadByText(lastReadBy)}
+               title={getReadByText(lastReadBy)}
+               className="flex flex-wrap justify-end gap-0.5 pt-1"
+            >
+               {lastReadBy.map((reader) => (
+                  <AvatarUser key={reader.id} className="size-4" user={reader} />
+               ))}
+            </div>
+         ) : null}
+         {isNewest && isMine && readBy.length === 0 ? (
+            <Typography variant="mutedText" className="pt-0.5 text-right text-xs">
+               Sendt
+            </Typography>
+         ) : null}
       </li>
    );
 };
+
+const getReadByText = (readers: ChatReader[]) => `Lest av ${readers.map(({ name }) => name).join(", ")}`;
 
 type ChatImageProps = {
    image: ChatMessage["images"][number];

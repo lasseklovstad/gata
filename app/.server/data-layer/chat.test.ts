@@ -268,6 +268,30 @@ it("shows the newest messages last, and goes back far enough to include the one 
    expect((await load("kari", `?messageId=${ids[2]}`)).messages[0].id).toBe(ids[2]);
 });
 
+/** @returns how far the others have read, as this member sees it */
+const getReaders = async (name: string) =>
+   (await load(name)).readers.map(({ name, lastReadMessageId }) => [name, lastReadMessageId]);
+
+describe("who has read the chat", () => {
+   it("is shown to the other members, but only about members who have opened it", async () => {
+      await addMember("kari");
+      await addMember("ola");
+      await addMember("per");
+      const first = await write("kari", "En");
+      const second = await write("kari", "To");
+      expect(await getReaders("kari")).toEqual([]);
+
+      await submit("ola", { intent: "markAsRead", messageId: String(first.id) });
+      await submit("kari", { intent: "markAsRead", messageId: String(second.id) });
+
+      expect(await getReaders("kari")).toEqual([["ola", first.id]]);
+      expect(await getReaders("per")).toEqual([
+         ["kari", second.id],
+         ["ola", first.id],
+      ]);
+   });
+});
+
 const getUnread = async (name: string) => {
    const request = await createRequest(name, "/home");
    return (await rootLoader({ request, params: {} } as Parameters<typeof rootLoader>[0])).unreadChatMessages;
