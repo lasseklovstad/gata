@@ -27,10 +27,9 @@ export const turnOffPushSubscription = (userId: string, endpoint: string) =>
       tx.delete(pushSubscriptions)
          .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)))
          .run();
-      const values = { turnedOffAt: new Date(), lostAt: null };
       tx.insert(pushStatus)
-         .values({ userId, ...values })
-         .onConflictDoUpdate({ target: pushStatus.userId, set: values })
+         .values({ userId })
+         .onConflictDoUpdate({ target: pushStatus.userId, set: { lostAt: null } })
          .run();
    });
 
@@ -82,6 +81,14 @@ export const getMemberSubscriptions = async () => {
 
 export const getSubscriptionByUserId = async (userId: string) => {
    return await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+};
+
+export const getPushEndpoints = async (userId: string) => {
+   const subscriptions = await db
+      .select({ endpoint: pushSubscriptions.endpoint })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId));
+   return subscriptions.map(({ endpoint }) => endpoint);
 };
 
 export const getAllUsersWithSubscription = async (notIncludedUser: string) => {

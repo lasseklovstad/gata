@@ -25,7 +25,7 @@ import {
 import { z } from "zod";
 
 import type { Route } from "./+types/root";
-import { getSubscriptionByUserId } from "./.server/db/pushSubscriptions";
+import { getPushEndpoints } from "./.server/db/pushSubscriptions";
 import {
    getOptionalUserFromExternalUserId,
    getUserByName,
@@ -130,9 +130,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    return {
       sessionUser,
       loggedInUser,
-      pushEndpoints: loggedInUser
-         ? (await getSubscriptionByUserId(loggedInUser.id)).map(({ endpoint }) => endpoint)
-         : [],
+      pushEndpoints: loggedInUser ? await getPushEndpoints(loggedInUser.id) : [],
       ENV: getEnv(),
    };
 };
@@ -199,7 +197,7 @@ export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpo
 
    return (
       <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints} userId={userId}>
-         {loggedInUser ? <PushLostDialog /> : null}
+         <PushLostDialog />
          <div className="flex flex-col min-h-lvh">
             <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />
             <main className="mb-8 max-w-[1000px] w-full me-auto ms-auto px-4">

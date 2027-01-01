@@ -94,11 +94,9 @@ export const pushStatus = sqliteTable("push_status", {
    userId: text("user_id")
       .primaryKey()
       .references(() => user.id, { onDelete: "cascade" }),
-   /** When push stopped working on the user's last device */
+   /** When push stopped working on the user's last device. Empty if they turned push off themselves */
    lostAt: timestamp("lost_at"),
    lostEmailedAt: timestamp("lost_emailed_at"),
-   /** When the user last turned push off on a device */
-   turnedOffAt: timestamp("turned_off_at"),
 });
 
 export const responsibilityNote = sqliteTable("responsibility_note", {

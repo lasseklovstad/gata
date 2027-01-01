@@ -128,25 +128,21 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, pushEndpoints
       setError(null);
       // First, so the user isn't asked to turn push on again if the page closes before we're done
       savePushDevice({ userId, endpoint: null });
-      try {
-         const response = await fetch(href("/subscribe"), {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(subscription),
-            redirect: "manual",
-         });
-         if (response.type === "opaqueredirect") {
+      const response = await fetch(href("/subscribe"), {
+         method: "DELETE",
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify(subscription),
+         redirect: "manual",
+      }).catch((error: unknown) => {
+         console.error("Failed to turn off push: ", error);
+      });
+      if (!response?.ok) {
+         savePushDevice({ userId, endpoint: subscription.endpoint });
+         if (response?.type === "opaqueredirect") {
             // The session has expired
-            savePushDevice({ userId, endpoint: subscription.endpoint });
             window.location.assign(href("/login"));
             return;
          }
-         if (!response.ok) {
-            throw new Error(`The server answered ${response.status}`);
-         }
-      } catch (error) {
-         console.error("Failed to turn off push: ", error);
-         savePushDevice({ userId, endpoint: subscription.endpoint });
          setError({
             title: "Kunne ikke skru av notifikasjoner",
             description: "Sjekk at du har nett, og prøv igjen.",

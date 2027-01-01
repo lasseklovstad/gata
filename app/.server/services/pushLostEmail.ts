@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { subDays } from "date-fns";
-import { z } from "zod";
+
+import { isValidEmail } from "~/utils/emailUtils";
+import { getAppOriginForJobs } from "~/utils/env.server";
 
 import { sendEmails } from "./email";
 import { getUsersToEmailAboutLostPush, savePushLostEmailed } from "../db/pushSubscriptions";
@@ -17,8 +19,8 @@ const PAUSE = 1000;
 export const sendPushLostEmails = async (now: Date) => {
    const lost = await getUsersToEmailAboutLostPush(subDays(now, 1));
    // Resend would refuse an invalid address on every retry
-   const users = lost.filter(({ email }) => z.string().email().safeParse(email).success);
-   const origin = process.env.APP_ORIGIN ?? "https://gataersamla.no";
+   const users = lost.filter(({ email }) => isValidEmail(email));
+   const origin = getAppOriginForJobs();
    const html = `
       <h1>Du får ikke lenger push notifikasjoner</h1>
       <p>Vi prøvde å sende deg en push notifikasjon fra Gata, men den kom ikke fram. Du får derfor ingen flere før du skrur dem på igjen.</p>

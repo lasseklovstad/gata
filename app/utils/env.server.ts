@@ -27,6 +27,9 @@ const schema = z.object({
 /** The Host header is chosen by the client, so in production the address comes from the configuration */
 export const getAppOrigin = (request: Request) => process.env.APP_ORIGIN ?? new URL(request.url).origin;
 
+/** For scheduled jobs, which have no request */
+export const getAppOriginForJobs = () => process.env.APP_ORIGIN ?? "https://gataersamla.no";
+
 type EnvSchema = z.infer<typeof schema>;
 
 declare global {
