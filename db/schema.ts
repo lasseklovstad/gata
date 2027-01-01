@@ -23,11 +23,6 @@ export const user = sqliteTable("gata_user", {
    name: text("name").notNull().unique(),
    picture: text("picture").notNull(),
    originalPicture: text("original_picture"),
-   /** When push stopped working on the user's last device. Empty again once a device has push */
-   pushLostAt: timestamp("push_lost_at"),
-   pushLostEmailedAt: timestamp("push_lost_emailed_at"),
-   /** When the user last turned push off on a device. Empty again once they turn it on */
-   pushTurnedOffAt: timestamp("push_turned_off_at"),
 });
 
 export const externalUser = sqliteTable("external_user", {
@@ -90,6 +85,21 @@ export const pushSubscriptions = sqliteTable("push_subscriptions", {
 });
 
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+
+/**
+ * Users who lost push or turned it off. Removed once they turn it on again.
+ * Kept apart from gata_user, because users are sent to the browser of other users.
+ */
+export const pushStatus = sqliteTable("push_status", {
+   userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+   /** When push stopped working on the user's last device */
+   lostAt: timestamp("lost_at"),
+   lostEmailedAt: timestamp("lost_emailed_at"),
+   /** When the user last turned push off on a device */
+   turnedOffAt: timestamp("turned_off_at"),
+});
 
 export const responsibilityNote = sqliteTable("responsibility_note", {
    id: text("id")

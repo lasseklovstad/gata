@@ -198,11 +198,7 @@ export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpo
    }, [userId]);
 
    return (
-      <PushSubscriptionProvider
-         pwaPublicKey={ENV.PWA_PUBLIC_KEY}
-         pushEndpoints={pushEndpoints}
-         pushLostAt={loggedInUser?.pushLostAt}
-      >
+      <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints} userId={userId}>
          {loggedInUser ? <PushLostDialog /> : null}
          <div className="flex flex-col min-h-lvh">
             <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />

@@ -2,7 +2,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import webpush, { WebPushError, type PushSubscription } from "web-push";
 
-import { sendPushLostEmails } from "./pushLostEmail";
 import { removeLostSubscription } from "../db/pushSubscriptions";
 
 type SendOptions = {
@@ -51,7 +50,7 @@ const sendWithRetries = async (
 };
 
 /**
- * Users who lose push on their last device get an email about how to turn it on again.
+ * Users who lose push on their last device are emailed later by the reminder schedule.
  * @returns the errors from the subscriptions that couldn't be reached, except those that no longer exist, and whether
  * the same notification can be sent again later without anyone getting it twice
  */
@@ -61,7 +60,6 @@ export const sendPushNotification = async (
    options: SendOptions = {}
 ) => {
    const errors: unknown[] = [];
-   const lostPush: string[] = [];
    const delivered = await Promise.all(
       subscriptions.map(async (subscription) => {
          try {
@@ -70,7 +68,7 @@ export const sendPushNotification = async (
          } catch (error) {
             console.log(error);
             if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
-               if (removeLostSubscription(error.endpoint)) lostPush.push(error.endpoint);
+               removeLostSubscription(error.endpoint);
             } else {
                errors.push(error);
             }
@@ -78,6 +76,5 @@ export const sendPushNotification = async (
          }
       })
    );
-   if (lostPush.length > 0) await sendPushLostEmails(new Date());
    return { errors, canSendAgain: !delivered.includes(true) && errors.length > 0 && errors.every(canRetry) };
 };

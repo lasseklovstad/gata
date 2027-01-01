@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3e33f2b4-5727-4dae-bacf-34fd65aab184",
+  "id": "fdf2425c-3520-4292-9896-1d811f6c8d3e",
   "prevId": "bac6a6a6-8655-4a7a-a512-8015e6e524d6",
   "tables": {
     "cloudinary_image": {
@@ -1235,6 +1235,58 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "push_status": {
+      "name": "push_status",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "lost_at": {
+          "name": "lost_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "lost_emailed_at": {
+          "name": "lost_emailed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "turned_off_at": {
+          "name": "turned_off_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "push_status_user_id_gata_user_id_fk": {
+          "name": "push_status_user_id_gata_user_id_fk",
+          "tableFrom": "push_status",
+          "tableTo": "gata_user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "push_subscriptions": {
       "name": "push_subscriptions",
       "columns": {
@@ -1694,20 +1746,6 @@
         },
         "original_picture": {
           "name": "original_picture",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "push_lost_at": {
-          "name": "push_lost_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "push_lost_emailed_at": {
-          "name": "push_lost_emailed_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

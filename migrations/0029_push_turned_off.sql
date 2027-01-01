@@ -1,1 +1,0 @@
-ALTER TABLE `gata_user` ADD `push_turned_off_at` text;

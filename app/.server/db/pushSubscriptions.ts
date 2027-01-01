@@ -1,4 +1,4 @@
-import { and, eq, exists, getTableColumns, gt, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, eq, exists, getTableColumns, gt, isNull, ne, or } from "drizzle-orm";
 import { union } from "drizzle-orm/sqlite-core";
 
 import { db } from "db/config.server";
@@ -8,6 +8,7 @@ import {
    externalUser,
    messageReplies,
    messages,
+   pushStatus,
    pushSubscriptions,
    role,
    user,
@@ -17,7 +18,7 @@ import { RoleName } from "~/utils/roleUtils";
 
 export const insertPushSubscription = async (userId: string, endpoint: string, subscription: PushSubscriptionJSON) => {
    await db.insert(pushSubscriptions).values({ userId, subscription, endpoint });
-   await db.update(user).set({ pushLostAt: null, pushTurnedOffAt: null }).where(eq(user.id, userId));
+   await db.delete(pushStatus).where(eq(pushStatus.userId, userId));
 };
 
 /** Turns push off on a device because the user asked for it */
@@ -26,13 +27,16 @@ export const turnOffPushSubscription = (userId: string, endpoint: string) =>
       tx.delete(pushSubscriptions)
          .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)))
          .run();
-      tx.update(user).set({ pushTurnedOffAt: new Date() }).where(eq(user.id, userId)).run();
+      const values = { turnedOffAt: new Date(), lostAt: null };
+      tx.insert(pushStatus)
+         .values({ userId, ...values })
+         .onConflictDoUpdate({ target: pushStatus.userId, set: values })
+         .run();
    });
 
 /**
- * Removes a subscription that the push service says no longer exists.
- * @returns whether the user lost push. They haven't if they have it on another device, or have turned it off themselves
- * and this was an old device they no longer use
+ * Removes a subscription that the push service says no longer exists, and saves that the user lost push. They haven't if
+ * they have it on another device, or have turned it off themselves and this was an old device they no longer use.
  */
 export const removeLostSubscription = (endpoint: string) =>
    db.transaction((tx) => {
@@ -41,35 +45,26 @@ export const removeLostSubscription = (endpoint: string) =>
          .where(eq(pushSubscriptions.endpoint, endpoint))
          .returning({ userId: pushSubscriptions.userId })
          .get();
-      if (!lost) return false;
+      if (!lost) return;
       const { userId } = lost;
       const remaining = tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).all();
-      if (remaining.length > 0) return false;
-      const { changes } = tx
-         .update(user)
-         .set({ pushLostAt: new Date(), pushLostEmailedAt: null })
-         .where(and(eq(user.id, userId), isNull(user.pushTurnedOffAt)))
-         .run();
-      return changes > 0;
+      if (remaining.length > 0) return;
+      // The user already has a status if they have turned push off
+      tx.insert(pushStatus).values({ userId, lostAt: new Date() }).onConflictDoNothing().run();
    });
 
-/** Finds users who lost push after a time and haven't been emailed, and saves them as emailed so no one gets it twice */
-export const claimPushLostEmails = (now: Date, lostAfter: Date) =>
-   db.transaction((tx) => {
-      const users = tx
-         .select({ id: user.id, email: externalUser.email, pushLostAt: user.pushLostAt })
-         .from(user)
-         .innerJoin(externalUser, eq(externalUser.id, user.primaryExternalUserId))
-         .where(and(gt(user.pushLostAt, lostAfter), isNull(user.pushLostEmailedAt)))
-         .all();
-      const ids = users.map(({ id }) => id);
-      tx.update(user).set({ pushLostEmailedAt: now }).where(inArray(user.id, ids)).run();
-      return users;
-   });
+/** Finds users who lost push after a time and haven't been emailed about it */
+export const getUsersToEmailAboutLostPush = (lostAfter: Date) =>
+   db
+      .select({ id: user.id, email: externalUser.email, lostAt: pushStatus.lostAt })
+      .from(pushStatus)
+      .innerJoin(user, eq(user.id, pushStatus.userId))
+      .innerJoin(externalUser, eq(externalUser.id, user.primaryExternalUserId))
+      .where(and(gt(pushStatus.lostAt, lostAfter), isNull(pushStatus.lostEmailedAt)));
 
-/** Makes an email that couldn't be sent available again */
-export const releasePushLostEmail = (userId: string) =>
-   db.update(user).set({ pushLostEmailedAt: null }).where(eq(user.id, userId)).run();
+export const savePushLostEmailed = async (userId: string) => {
+   await db.update(pushStatus).set({ lostEmailedAt: new Date() }).where(eq(pushStatus.userId, userId));
+};
 
 export const getAllSubscriptions = async (notIncludedUser: string) => {
    return await db.select().from(pushSubscriptions).where(ne(pushSubscriptions.userId, notIncludedUser));

@@ -8,7 +8,7 @@ import webpush, { type PushSubscription } from "web-push";
 import { sendPushLostEmails } from "./pushLostEmail";
 import { sendPushNotification } from "./pushNoticiationService";
 import { getSubscriptionByUserId, insertPushSubscription, turnOffPushSubscription } from "../db/pushSubscriptions";
-import { getUser, insertOrUpdateExternalUser, insertUser } from "../db/user";
+import { insertOrUpdateExternalUser, insertUser } from "../db/user";
 
 type Email = { to: string; subject: string; html: string };
 
@@ -58,7 +58,13 @@ const addUser = async (name: string, devices: string[]) => {
    return userId;
 };
 
+/** Sends a notification, and then the emails like the reminder schedule does */
 const notify = async (...userIds: string[]) => {
+   await push(...userIds);
+   await sendPushLostEmails(new Date());
+};
+
+const push = async (...userIds: string[]) => {
    const subscriptions = (await Promise.all(userIds.map(getSubscriptionByUserId))).flat();
    await sendPushNotification(
       subscriptions.map((s) => s.subscription as PushSubscription),
@@ -75,8 +81,6 @@ describe("when push no longer works on a device", () => {
 
       expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
       expect(emails[0].html).toContain('href="https://gata.example.com/home"');
-      expect((await getUser(kari)).pushLostAt).toBeInstanceOf(Date);
-      expect((await getUser(ola)).pushLostAt).toBeNull();
    });
 
    it("sends one email when several devices stop working at once", async () => {
@@ -87,7 +91,8 @@ describe("when push no longer works on a device", () => {
 
    it("sends one email when several notifications fail at once", async () => {
       const kari = await addUser("kari", ["410/phone"]);
-      await Promise.all([notify(kari), notify(kari)]);
+      await Promise.all([push(kari), push(kari)]);
+      await sendPushLostEmails(new Date());
       expect(emails).toHaveLength(1);
    });
 
@@ -95,7 +100,6 @@ describe("when push no longer works on a device", () => {
       const kari = await addUser("kari", ["410/old-phone", "201/new-phone"]);
       await notify(kari);
       expect(emails).toEqual([]);
-      expect((await getUser(kari)).pushLostAt).toBeNull();
    });
 
    it("doesn't ask the user to turn it on again after a temporary error", async () => {
@@ -109,7 +113,6 @@ describe("when push no longer works on a device", () => {
       const kari = await addUser("kari", ["410/phone"]);
       await notify(kari);
       await addDevice(kari, "410/phone-again");
-      expect((await getUser(kari)).pushLostAt).toBeNull();
       await notify(kari);
       expect(emails).toHaveLength(2);
    });
@@ -153,7 +156,6 @@ describe("when push no longer works on a device", () => {
       turnOffPushSubscription(kari, "https://push.example.com/201/new-phone");
       await notify(kari);
       expect(emails).toEqual([]);
-      expect((await getUser(kari)).pushLostAt).toBeNull();
       expect(await getSubscriptionByUserId(kari)).toEqual([]);
    });
 
@@ -163,6 +165,29 @@ describe("when push no longer works on a device", () => {
       await addDevice(kari, "410/phone");
       await notify(kari);
       expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
+   });
+
+   it("doesn't email a user who turned push on again before the email was sent", async () => {
+      const kari = await addUser("kari", ["410/phone"]);
+      await push(kari);
+      await addDevice(kari, "201/phone");
+      await sendPushLostEmails(new Date());
+      expect(emails).toEqual([]);
+   });
+
+   it("sends one email at a time, so Resend doesn't refuse other emails", async () => {
+      const sentAt: number[] = [];
+      server.use(
+         http.post("https://api.resend.com/emails/batch", () => {
+            sentAt.push(Date.now());
+            return HttpResponse.json({ data: [] });
+         })
+      );
+      const kari = await addUser("kari", ["410/phone"]);
+      const ola = await addUser("ola", ["410/laptop"]);
+      await notify(kari, ola);
+      expect(sentAt).toHaveLength(2);
+      expect(sentAt[1] - sentAt[0]).toBeGreaterThan(900);
    });
 
    it("reaches the others when a user has an invalid address", async () => {

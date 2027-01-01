@@ -176,9 +176,7 @@ describe("email about a new event", () => {
 
       await createEvent();
 
-      expect(emails.filter(({ subject }) => subject.includes("Hyttetur")).map(({ to }) => to)).toEqual([
-         "ola@example.com",
-      ]);
+      expect(getRecipients()).toEqual(["ola@example.com"]);
    });
 
    it("goes once to a member who has the role twice", async () => {

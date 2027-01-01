@@ -1,29 +1,47 @@
 import { describe, expect, it } from "vitest";
 
-import { getPushLostId } from "./pushLost";
+import { getLostEndpoint } from "./pushLost";
 
 const phone = "https://push.example.com/phone";
 const laptop = "https://push.example.com/laptop";
-const pushLostAt = new Date("2027-01-01T12:00:00Z");
+const kari = "kari";
+const ola = "ola";
 
-describe("getPushLostId", () => {
+describe("getLostEndpoint", () => {
    it("finds a device that lost push while another device has it", () => {
-      expect(getPushLostId({ browserEndpoint: laptop, serverEndpoints: [phone], pushLostAt: null })).toBe(laptop);
-   });
-
-   it("leaves a device with working push alone", () => {
-      expect(getPushLostId({ browserEndpoint: phone, serverEndpoints: [laptop, phone], pushLostAt: null })).toBeNull();
-   });
-
-   it("leaves a device without push alone when the user hasn't lost it", () => {
-      expect(getPushLostId({ browserEndpoint: null, serverEndpoints: [phone], pushLostAt: null })).toBeNull();
+      const device = { userId: kari, endpoint: laptop };
+      expect(getLostEndpoint({ userId: kari, browserEndpoint: laptop, serverEndpoints: [phone], device })).toBe(laptop);
    });
 
    it("finds the loss when the browser has dropped the subscription too", () => {
-      expect(getPushLostId({ browserEndpoint: null, serverEndpoints: [], pushLostAt })).toBe(pushLostAt.toISOString());
+      const device = { userId: kari, endpoint: laptop };
+      expect(getLostEndpoint({ userId: kari, browserEndpoint: null, serverEndpoints: [], device })).toBe(laptop);
    });
 
-   it("waits until it knows what the browser has", () => {
-      expect(getPushLostId({ browserEndpoint: undefined, serverEndpoints: [], pushLostAt })).toBeNull();
+   it("finds the loss on a device that had push before devices remembered it", () => {
+      expect(getLostEndpoint({ userId: kari, browserEndpoint: laptop, serverEndpoints: [], device: null })).toBe(
+         laptop
+      );
+   });
+
+   it("leaves a device with working push alone", () => {
+      const device = { userId: kari, endpoint: phone };
+      expect(
+         getLostEndpoint({ userId: kari, browserEndpoint: phone, serverEndpoints: [laptop, phone], device })
+      ).toBeNull();
+   });
+
+   it("leaves a device that never had push alone", () => {
+      expect(getLostEndpoint({ userId: kari, browserEndpoint: null, serverEndpoints: [], device: null })).toBeNull();
+   });
+
+   it("leaves a user alone when the subscription belongs to someone else who uses the browser", () => {
+      const device = { userId: kari, endpoint: laptop };
+      expect(getLostEndpoint({ userId: ola, browserEndpoint: laptop, serverEndpoints: [], device })).toBeNull();
+   });
+
+   it("leaves a user alone who turned push off, even if the browser kept the subscription", () => {
+      const device = { userId: kari, endpoint: null };
+      expect(getLostEndpoint({ userId: kari, browserEndpoint: laptop, serverEndpoints: [], device })).toBeNull();
    });
 });

@@ -46,10 +46,8 @@ export const PushSubscriptionError = () => {
    if (!error) return null;
    return (
       <Alert variant="warning">
-         <AlertTitle>Kunne ikke skru på notifikasjoner</AlertTitle>
-         <AlertDescription>
-            Det ser ut som du må resette instillinger for tillatelser for denne nettsiden. {error}
-         </AlertDescription>
+         <AlertTitle>{error.title}</AlertTitle>
+         <AlertDescription>{error.description}</AlertDescription>
       </Alert>
    );
 };
