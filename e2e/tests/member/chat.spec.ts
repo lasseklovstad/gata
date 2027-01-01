@@ -135,6 +135,26 @@ test("Should show how many messages are unread until the chat is opened", async 
    await expect(chatLink).toHaveAccessibleName("Prat");
 });
 
+test("Should make the field taller for each line, and small again when the message is sent", async ({ memberPage }) => {
+   const text = `Siste linje ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   const getHeight = () => chat.inputMessage.evaluate((element) => element.clientHeight);
+   const oneLine = await getHeight();
+
+   await chat.inputMessage.pressSequentially("Første linje");
+   await chat.inputMessage.press("Shift+Enter");
+   await expect.poll(getHeight).toBeGreaterThan(oneLine);
+   const twoLines = await getHeight();
+   await chat.inputMessage.press("Shift+Enter");
+   await expect.poll(getHeight).toBeGreaterThan(twoLines);
+
+   await chat.inputMessage.pressSequentially(text);
+   await chat.inputMessage.press("Enter");
+   await expect(chat.getMessage(text)).toBeVisible();
+   await expect.poll(getHeight).toBe(oneLine);
+});
+
 test("Should not let someone who isn't a member read the chat", async ({ nonMemberPage }) => {
    await nonMemberPage.goto("/chat");
    // They are already logged in, so the login page sends them home

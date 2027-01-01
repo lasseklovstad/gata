@@ -1,5 +1,5 @@
 import { ImagePlus, Send, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { ChatMessage } from "~/.server/db/chat";
@@ -45,6 +45,17 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
          }
       },
       [replyToId]
+   );
+
+   useLayoutEffect(
+      function growWithText() {
+         const textarea = formRef.current?.querySelector("textarea");
+         if (!textarea) return;
+         // Reset first, so it also shrinks. Not every browser supports field-sizing in CSS.
+         textarea.style.height = "auto";
+         textarea.style.height = `${textarea.scrollHeight}px`;
+      },
+      [text]
    );
 
    const attach = (files: Iterable<File>) => {
@@ -178,7 +189,7 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
                      rows: 1,
                      readOnly: isUploading,
                      className:
-                        "field-sizing-content min-h-10 max-h-40 resize-none rounded-[1.25rem] border-0 bg-gray-200 dark:bg-muted focus-visible:ring-offset-0",
+                        "min-h-10 max-h-40 resize-none rounded-[1.25rem] border-0 bg-gray-200 dark:bg-muted focus-visible:ring-offset-0",
                      onPaste: (event) => {
                         if (event.clipboardData.files.length > 0) {
                            event.preventDefault();
