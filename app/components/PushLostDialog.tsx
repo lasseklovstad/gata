@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { usePushSubscriptionContext } from "./PushSubscriptionContext";
+import { isPushSupported, usePushSubscriptionContext } from "./PushSubscriptionContext";
 import { PushSubscriptionError } from "./ResponsiveAppBar/PushSubscription";
 import { Button } from "./ui/button";
 import { Dialog, DialogFooter, DialogHeading } from "./ui/dialog";
@@ -18,15 +18,13 @@ export const PushLostDialog = ({ pushLostAt }: { pushLostAt: Date }) => {
    const lostAt = pushLostAt.toISOString();
 
    useEffect(() => {
-      // On iPhone, only the app on the home screen has push, so don't ask in the browser
-      const isSupported = "serviceWorker" in navigator && "PushManager" in window;
-      if (isSupported && localStorage.getItem(DISMISSED_KEY) !== lostAt && !ref.current?.open) {
+      if (isPushSupported() && localStorage.getItem(DISMISSED_KEY) !== lostAt && !ref.current?.open) {
          ref.current?.showModal();
       }
    }, [lostAt]);
 
    return (
-      // Saved on the device, so the user is still asked on their other devices
+      // Saved on the device, so "Ikke nå" on one device doesn't stop the others from asking
       <Dialog ref={ref} onClose={() => localStorage.setItem(DISMISSED_KEY, lostAt)}>
          <DialogHeading>Skru på push notifikasjoner igjen?</DialogHeading>
          <Typography className="mb-2">

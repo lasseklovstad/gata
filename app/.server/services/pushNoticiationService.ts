@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import webpush, { WebPushError, type PushSubscription } from "web-push";
 
-import { sendEmails } from "./email";
+import { sendPushLostEmails } from "./pushLostEmail";
 import { removeLostSubscription } from "../db/pushSubscriptions";
 
 type SendOptions = {
@@ -50,16 +50,6 @@ const sendWithRetries = async (
    }
 };
 
-const emailPushLost = async (addresses: string[]) => {
-   const origin = process.env.APP_ORIGIN ?? "https://gataersamla.no";
-   const html = `
-      <h1>Du får ikke lenger push notifikasjoner</h1>
-      <p>Vi prøvde å sende deg en push notifikasjon fra Gata, men den kom ikke fram. Du får derfor ingen flere før du skrur dem på igjen.</p>
-      <p><a href="${origin}/home">Åpne Gata</a>, så får du spørsmål om å skru dem på. Har du lagt Gata til på Hjem-skjermen, må du åpne appen derfra.</p>
-      `;
-   await sendEmails(addresses.map((to) => ({ to, subject: "Skru på push notifikasjoner fra Gata igjen", html })));
-};
-
 /**
  * Users who lose push on their last device get an email about how to turn it on again.
  * @returns the errors from the subscriptions that couldn't be reached, except those that no longer exist, and whether
@@ -80,8 +70,7 @@ export const sendPushNotification = async (
          } catch (error) {
             console.log(error);
             if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
-               const email = removeLostSubscription(error.endpoint);
-               if (email) lostPush.push(email);
+               if (removeLostSubscription(error.endpoint)) lostPush.push(error.endpoint);
             } else {
                errors.push(error);
             }
@@ -89,6 +78,6 @@ export const sendPushNotification = async (
          }
       })
    );
-   await emailPushLost(lostPush);
+   if (lostPush.length > 0) await sendPushLostEmails(new Date());
    return { errors, canSendAgain: !delivered.includes(true) && errors.length > 0 && errors.every(canRetry) };
 };

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a1b9e6a7-9575-4e51-9381-3e407ca57031",
+  "id": "3e33f2b4-5727-4dae-bacf-34fd65aab184",
   "prevId": "bac6a6a6-8655-4a7a-a512-8015e6e524d6",
   "tables": {
     "cloudinary_image": {
@@ -1701,6 +1701,13 @@
         },
         "push_lost_at": {
           "name": "push_lost_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "push_lost_emailed_at": {
+          "name": "push_lost_emailed_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -25,6 +25,7 @@ export const user = sqliteTable("gata_user", {
    originalPicture: text("original_picture"),
    /** When push stopped working on the user's last device. Empty again once a device has push */
    pushLostAt: timestamp("push_lost_at"),
+   pushLostEmailedAt: timestamp("push_lost_emailed_at"),
 });
 
 export const externalUser = sqliteTable("external_user", {

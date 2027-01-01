@@ -1,4 +1,4 @@
-import { and, eq, exists, getTableColumns, isNull, ne, or } from "drizzle-orm";
+import { and, eq, exists, getTableColumns, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { union } from "drizzle-orm/sqlite-core";
 
 import { db } from "db/config.server";
@@ -26,7 +26,7 @@ export const deletePushSubscription = async (endpoint: string) => {
 
 /**
  * Removes a subscription that the push service says no longer exists.
- * @returns the email of the user if it was their last device with push, so each loss is only returned once
+ * @returns whether it was the user's last device with push
  */
 export const removeLostSubscription = (endpoint: string) =>
    db.transaction((tx) => {
@@ -35,18 +35,31 @@ export const removeLostSubscription = (endpoint: string) =>
          .where(eq(pushSubscriptions.endpoint, endpoint))
          .returning({ userId: pushSubscriptions.userId })
          .get();
-      if (!lost) return undefined;
+      if (!lost) return false;
       const { userId } = lost;
       const remaining = tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).all();
-      if (remaining.length > 0) return undefined;
-      tx.update(user).set({ pushLostAt: new Date() }).where(eq(user.id, userId)).run();
-      return tx
-         .select({ email: externalUser.email })
+      if (remaining.length > 0) return false;
+      tx.update(user).set({ pushLostAt: new Date(), pushLostEmailedAt: null }).where(eq(user.id, userId)).run();
+      return true;
+   });
+
+/** Finds users who lost push after a time and haven't been emailed, and saves them as emailed so no one gets it twice */
+export const claimPushLostEmails = (now: Date, lostAfter: Date) =>
+   db.transaction((tx) => {
+      const users = tx
+         .select({ id: user.id, email: externalUser.email, pushLostAt: user.pushLostAt })
          .from(user)
          .innerJoin(externalUser, eq(externalUser.id, user.primaryExternalUserId))
-         .where(eq(user.id, userId))
-         .get()?.email;
+         .where(and(gt(user.pushLostAt, lostAfter), isNull(user.pushLostEmailedAt)))
+         .all();
+      const ids = users.map(({ id }) => id);
+      tx.update(user).set({ pushLostEmailedAt: now }).where(inArray(user.id, ids)).run();
+      return users;
    });
+
+/** Makes emails that couldn't be sent available again */
+export const releasePushLostEmails = (userIds: string[]) =>
+   db.update(user).set({ pushLostEmailedAt: null }).where(inArray(user.id, userIds)).run();
 
 export const getAllSubscriptions = async (notIncludedUser: string) => {
    return await db.select().from(pushSubscriptions).where(ne(pushSubscriptions.userId, notIncludedUser));

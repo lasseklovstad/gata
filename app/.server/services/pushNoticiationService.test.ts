@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import webpush, { type PushSubscription } from "web-push";
 
+import { sendPushLostEmails } from "./pushLostEmail";
 import { sendPushNotification } from "./pushNoticiationService";
 import { getSubscriptionByUserId, insertPushSubscription } from "../db/pushSubscriptions";
 import { getUser, insertOrUpdateExternalUser, insertUser } from "../db/user";
@@ -33,6 +34,7 @@ beforeAll(() => {
    server.listen({ onUnhandledFrame: "error" });
 });
 beforeEach(() => {
+   server.resetHandlers();
    emails = [];
 });
 afterAll(() => {
@@ -110,5 +112,26 @@ describe("when push no longer works on a device", () => {
       expect((await getUser(kari)).pushLostAt).toBeNull();
       await notify(kari);
       expect(emails).toHaveLength(2);
+   });
+
+   it("tries the email again later when it couldn't be sent, but only until it's sent", async () => {
+      const kari = await addUser("kari", ["410/phone"]);
+      server.use(
+         http.post("https://api.resend.com/emails/batch", () => new HttpResponse(null, { status: 429 }), { once: true })
+      );
+      await notify(kari);
+      expect(emails).toEqual([]);
+
+      await sendPushLostEmails(new Date());
+      await sendPushLostEmails(new Date());
+      expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
+   });
+
+   it("reaches the others when a user has an invalid address", async () => {
+      const kari = await addUser("kari", ["410/phone"]);
+      const ola = await addUser("ola", ["410/laptop"]);
+      await insertOrUpdateExternalUser({ id: "ola", email: "", name: "ola", photo: undefined });
+      await notify(kari, ola);
+      expect(emails.map(({ to }) => to)).toEqual(["kari@example.com"]);
    });
 });

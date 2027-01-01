@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useFetcher } from "react-router";
+import { href, useFetcher } from "react-router";
 
 import type { action } from "~/routes/subscribe";
 
@@ -12,6 +12,10 @@ type PushSubscriptionContext = {
    subscribe: () => Promise<void>;
    unsubscribe: () => Promise<void>;
 };
+
+/** On iPhone, only the app on the home screen has push */
+export const isPushSupported = () =>
+   "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 type Props = {
    children: ReactNode;
@@ -28,7 +32,7 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }:
    const fetcher = useFetcher<typeof action>();
 
    useEffect(() => {
-      if ("serviceWorker" in navigator && "PushManager" in window) {
+      if (isPushSupported()) {
          void navigator.serviceWorker.ready.then(async (registration) => {
             await registration.pushManager.getSubscription().then((sub) => {
                setSubscription(sub);
@@ -42,6 +46,8 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }:
    }, []);
 
    const subscribe = async () => {
+      // Keeps the message about what to do instead
+      if (!isPushSupported()) return;
       setError("");
       setIsSubscribing(true);
       try {
@@ -73,20 +79,21 @@ export const PushSubscriptionProvider = ({ children, pwaPublicKey, isPushLost }:
 
    const unsubscribe = async () => {
       if (!subscription) return;
-      await subscription
-         .unsubscribe()
-         .then(async () => {
-            setSubscription(null);
-            await fetcher.submit(JSON.stringify(subscription), {
-               action: "/subscribe",
-               encType: "application/json",
-               preventScrollReset: true,
-               method: "DELETE",
-            });
-         })
-         .catch((error) => {
-            console.error("Failed to unsubscribe the user: ", error);
+      try {
+         // The server first. Otherwise, a failed request looks like push stopped working, and the user is asked to turn it on
+         const response = await fetch(href("/subscribe"), {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(subscription),
          });
+         if (!response.ok) {
+            throw new Error(`The server answered ${response.status}`);
+         }
+         await subscription.unsubscribe();
+         setSubscription(null);
+      } catch (error) {
+         console.error("Failed to unsubscribe the user: ", error);
+      }
    };
 
    return (
