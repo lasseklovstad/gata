@@ -232,8 +232,8 @@ export default function Chat({
          <Composer
             usersWithSubscription={usersWithSubscription}
             replyTo={replyTo}
-            onCancelReply={() => setReplyTo(undefined)}
-            onUploadError={captureException}
+            setReplyTo={setReplyTo}
+            onSendError={captureException}
          />
 
          {fullscreenIndex !== -1 ? (

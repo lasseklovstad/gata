@@ -45,5 +45,17 @@ export const ChatPage = (page: Page) => {
       await expect(selectedImages).toHaveCount(files.length);
    };
 
-   return { heading, inputMessage, selectedImages, scrollArea, goto, getMessage, send, reply, react, pickImages };
+   return {
+      heading,
+      inputMessage,
+      buttonSend,
+      selectedImages,
+      scrollArea,
+      goto,
+      getMessage,
+      send,
+      reply,
+      react,
+      pickImages,
+   };
 };

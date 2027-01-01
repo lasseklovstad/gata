@@ -1,6 +1,6 @@
 import { ImagePlus, Send, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useFetcher } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useRevalidator } from "react-router";
 
 import type { ChatMessage } from "~/.server/db/chat";
 import { TextareaWithAutocomplete } from "~/components/messages/TextareaWithAutocomplete";
@@ -8,18 +8,18 @@ import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { appendUploadedFiles, fetchTokens, uploadMediaFile } from "~/utils/file.client";
 
+import { splitMedia } from "./media";
+import { postToChat } from "./postToChat";
 import { getQuote } from "./quote";
 
 type Props = {
    usersWithSubscription: { id: string; name: string; picture: string }[];
    replyTo: ChatMessage | undefined;
-   onCancelReply: () => void;
-   onUploadError: (error: unknown) => void;
+   setReplyTo: Dispatch<SetStateAction<ChatMessage | undefined>>;
+   onSendError: (error: unknown) => void;
 };
 
 type Attachment = { file: File; previewUrl: string };
-
-const isMedia = ({ type }: File) => type.startsWith("image/") || type.startsWith("video/");
 
 const upload = async (files: File[]) => {
    if (files.length === 0) return [];
@@ -27,14 +27,14 @@ const upload = async (files: File[]) => {
    return await Promise.all(files.map((file, index) => uploadMediaFile(file, tokens[index])));
 };
 
-export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUploadError }: Props) => {
-   const fetcher = useFetcher();
+export const Composer = ({ usersWithSubscription, replyTo, setReplyTo, onSendError }: Props) => {
+   const { revalidate } = useRevalidator();
    const fileInputRef = useRef<HTMLInputElement>(null);
    const formRef = useRef<HTMLFormElement>(null);
    const [text, setText] = useState("");
    const [attachments, setAttachments] = useState<Attachment[]>([]);
    const [isUploading, setIsUploading] = useState(false);
-   const [hasFailed, setHasFailed] = useState(false);
+   const [errorMessage, setErrorMessage] = useState<string>();
    const isEmpty = !text.trim() && attachments.length === 0;
 
    const replyToId = replyTo?.id;
@@ -61,7 +61,13 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
    );
 
    const attach = (files: Iterable<File>) => {
-      const added = [...files].filter(isMedia).map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
+      const { media, others } = splitMedia(files);
+      setErrorMessage(
+         others.length > 0
+            ? `Du kan bare legge til bilder og videoer, ikke ${others.map(({ name }) => name).join(", ")}.`
+            : undefined
+      );
+      const added = media.map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
       setAttachments((current) => [...current, ...added]);
    };
 
@@ -73,14 +79,14 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
    const send = async () => {
       if (isEmpty || isUploading) return;
       const formData = new FormData();
-      setHasFailed(false);
+      setErrorMessage(undefined);
       setIsUploading(true);
       try {
          appendUploadedFiles(formData, await upload(attachments.map(({ file }) => file)));
       } catch (error) {
-         onUploadError(error);
+         onSendError(error);
          // Everything stays in the form, so they can try again
-         setHasFailed(true);
+         setErrorMessage("Kunne ikke laste opp bildene. Prøv igjen.");
          return;
       } finally {
          setIsUploading(false);
@@ -90,11 +96,25 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
       if (replyToId !== undefined) {
          formData.set("replyToId", String(replyToId));
       }
-      attachments.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+      // Emptied right away, so they can write the next message while this one is sent.
+      // What was added during the upload belongs to the next one.
       setText("");
-      setAttachments([]);
-      onCancelReply();
-      await fetcher.submit(formData, { method: "POST" });
+      setAttachments((current) => current.filter((attachment) => !attachments.includes(attachment)));
+      setReplyTo((current) => (current?.id === replyToId ? undefined : current));
+      try {
+         await postToChat(formData);
+      } catch (error) {
+         onSendError(error);
+         // Put back in front of what they have written since, so they can try again
+         setText((current) => (text && current ? `${text}\n${current}` : text || current));
+         setAttachments((current) => [...attachments, ...current]);
+         setReplyTo((current) => current ?? replyTo);
+         setErrorMessage("Kunne ikke sende meldingen. Prøv igjen.");
+         return;
+      }
+      attachments.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+      // In case the live connection is down
+      await revalidate();
    };
 
    return (
@@ -114,7 +134,7 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
                      {getQuote(replyTo.message, replyTo.images.length)}
                   </div>
                </div>
-               <Button type="button" variant="ghost" size="icon" onClick={onCancelReply}>
+               <Button type="button" variant="ghost" size="icon" onClick={() => setReplyTo(undefined)}>
                   <X />
                   <span className="sr-only">Avbryt svar</span>
                </Button>
@@ -144,9 +164,9 @@ export const Composer = ({ usersWithSubscription, replyTo, onCancelReply, onUplo
                ))}
             </ul>
          ) : null}
-         {hasFailed ? (
+         {errorMessage ? (
             <Typography role="alert" className="pb-2 text-sm text-destructive">
-               Kunne ikke laste opp bildene. Prøv igjen.
+               {errorMessage}
             </Typography>
          ) : null}
          <div className="flex items-end gap-1">

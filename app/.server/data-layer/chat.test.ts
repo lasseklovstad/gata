@@ -20,7 +20,7 @@ import { insertChatMessage } from "../db/chat";
 import { insertEvent, insertEventMessage, insertEventMessageReply } from "../db/gataEvent";
 import { insertPushSubscription } from "../db/pushSubscriptions";
 import { insertRole } from "../db/role";
-import { insertOrUpdateExternalUser, insertUser } from "../db/user";
+import { deleteUser, insertOrUpdateExternalUser, insertUser } from "../db/user";
 
 let pushed: string[] = [];
 
@@ -128,6 +128,23 @@ describe("notifications about the chat", () => {
 
       await write("kari", "Hei @ola");
       expect(takePushed()).toEqual(["ola", "per"]);
+   });
+
+   it("only count as a tag for the one with the whole name", async () => {
+      await addMember("kari");
+      await addMember("ola");
+      await addMember("ola nordmann");
+      await turnOffNotifications("ola");
+      await turnOffNotifications("ola nordmann");
+
+      await write("kari", "Hei @ola nordmann!");
+      expect(takePushed()).toEqual(["ola nordmann"]);
+
+      await write("kari", "Hei @olav");
+      expect(takePushed()).toEqual([]);
+
+      await write("kari", "Hei @ola, og @ola nordmann");
+      expect(takePushed()).toEqual(["ola", "ola nordmann"]);
    });
 
    it("come back when they are turned on again", async () => {
@@ -346,6 +363,23 @@ describe("unread messages", () => {
       await submit("ola", { intent: "markAsRead", messageId: String(first.id) });
 
       expect(await getUnread("ola")).toBe(0);
+   });
+
+   it("include new messages after the newest ones were deleted together with their author", async () => {
+      await addMember("kari");
+      await addMember("ola");
+      const per = await addMember("per");
+      const first = await write("kari", "En");
+      await write("per", "To");
+      const last = await write("per", "Tre");
+      await submit("ola", { intent: "markAsRead", messageId: String(last.id) });
+
+      deleteUser(per);
+      expect(await getUnread("ola")).toBe(0);
+      expect(await getReaders("kari")).toEqual([["ola", first.id]]);
+
+      await write("kari", "Fire");
+      expect(await getUnread("ola")).toBe(1);
    });
 
    it("are not counted for someone who isn't a member", async () => {

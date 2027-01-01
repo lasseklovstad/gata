@@ -66,6 +66,98 @@ test("Should keep the message and pictures when the upload fails, so they can be
    await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toBeVisible();
 });
 
+test("Should put the message back when it can't be sent, so it can be sent again", async ({ memberPage }) => {
+   const original = `Melding å svare på ${Date.now()}`;
+   const text = `Uten dekning ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.send(original);
+   await chat.getMessage(original).hover();
+   await chat.getMessage(original).getByRole("button", { name: "Svar" }).click();
+   await chat.pickImages(["public/apple-touch-icon.png"]);
+   await chat.inputMessage.fill(text);
+   await memberPage.route("**/chat/action", (route) => route.abort(), { times: 1 });
+
+   await chat.buttonSend.click();
+   await expect(memberPage.getByRole("alert")).toHaveText("Kunne ikke sende meldingen. Prøv igjen.");
+   await expect(chat.inputMessage).toHaveValue(text);
+   await expect(chat.selectedImages).toHaveCount(1);
+
+   await chat.buttonSend.click();
+   await expect(chat.getMessage(text).getByRole("link")).toContainText(original);
+   await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toBeVisible();
+   await expect(chat.inputMessage).toHaveValue("");
+   await expect(memberPage.getByRole("alert")).toBeHidden();
+});
+
+test("Should keep what is being written when a new message can't be marked as read", async ({
+   memberPage,
+   adminPage,
+}) => {
+   const message = `Ny melding ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.inputMessage.fill("Et utkast");
+   await memberPage.route("**/chat/action", (route) => route.abort());
+   const failed = memberPage.waitForEvent("requestfailed", (request) => request.url().endsWith("/chat/action"));
+
+   await adminPage.request.post("/chat?index", { form: { intent: "createMessage", message } });
+   await failed;
+   await expect(chat.getMessage(message)).toBeVisible();
+   await expect(chat.inputMessage).toHaveValue("Et utkast");
+
+   // Tried again when the connection is back
+   await memberPage.unroute("**/chat/action");
+   const read = memberPage.waitForResponse("**/chat/action");
+   await memberPage.evaluate(() => window.dispatchEvent(new Event("online")));
+   expect((await read).ok()).toBe(true);
+});
+
+test("Should keep a picture pasted during an upload for the next message", async ({ memberPage }) => {
+   const text = `Bilde på vei ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.pickImages(["public/apple-touch-icon.png"]);
+   await chat.inputMessage.fill(text);
+   let finishUpload = () => {};
+   const canUpload = new Promise<void>((resolve) => (finishUpload = resolve));
+   await memberPage.route("**/e2e-media/*", async (route) => {
+      if (route.request().method() === "PUT") await canUpload;
+      await route.continue();
+   });
+
+   await chat.buttonSend.click();
+   await chat.inputMessage.evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File(["x"], "skjermbilde.png", { type: "image/png" }));
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+   });
+   await expect(chat.selectedImages).toHaveCount(2);
+   finishUpload();
+
+   await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toHaveCount(1);
+   await expect(chat.selectedImages).toHaveCount(1);
+   await expect(memberPage.getByRole("button", { name: "Fjern skjermbilde.png" })).toBeVisible();
+});
+
+test("Should add pictures in formats the browser doesn't know, and say which files can't be added", async ({
+   memberPage,
+}) => {
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   // The browser gives the file an empty type, like for HEIC on many computers
+   await chat.inputMessage.evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File(["x"], "IMG_1234.HEIC"));
+      clipboardData.items.add(new File(["x"], "referat.pdf", { type: "application/pdf" }));
+      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+   });
+
+   await expect(chat.selectedImages).toHaveCount(1);
+   await expect(memberPage.getByRole("button", { name: "Fjern IMG_1234.HEIC" })).toBeVisible();
+   await expect(memberPage.getByRole("alert")).toContainText("referat.pdf");
+});
+
 test("Should tag a member when choosing them with Enter, without sending the message", async ({
    memberPage,
    adminPage,
@@ -80,6 +172,14 @@ test("Should tag a member when choosing them with Enter, without sending the mes
    await expect(memberPage.getByRole("option", { name: env.adminUsername })).toBeVisible();
    await chat.inputMessage.press("Enter");
    await expect(chat.inputMessage).toHaveValue(`@${env.adminUsername} `);
+
+   // The list goes away when the message is sent without choosing anyone
+   await chat.inputMessage.fill("");
+   await chat.inputMessage.pressSequentially("@admin");
+   await expect(memberPage.getByRole("option", { name: env.adminUsername })).toBeVisible();
+   await chat.buttonSend.click();
+   await expect(chat.inputMessage).toHaveValue("");
+   await expect(memberPage.getByRole("option")).toHaveCount(0);
 
    await adminPage.request.delete("/subscribe", { data: { endpoint: "http://localhost:9/push" } });
 });

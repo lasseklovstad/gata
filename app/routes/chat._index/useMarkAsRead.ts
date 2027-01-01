@@ -1,18 +1,26 @@
 import { useEffect } from "react";
-import { useFetcher } from "react-router";
+
+import { postToChat } from "./postToChat";
 
 /** Only while the page is visible, so messages that arrive while the app is in the background stay unread */
 export const useMarkAsRead = (newestMessageId: number | undefined, lastReadMessageId: number | null) => {
-   const { submit } = useFetcher();
-
    useEffect(() => {
       if (newestMessageId === undefined || newestMessageId <= (lastReadMessageId ?? 0)) return;
       const markAsRead = () => {
          if (document.hidden) return;
-         void submit({ intent: "markAsRead", messageId: newestMessageId }, { method: "POST" });
+         const formData = new FormData();
+         formData.set("intent", "markAsRead");
+         formData.set("messageId", String(newestMessageId));
+         postToChat(formData).catch(() => {
+            // Tried again when they are back online, return to the page or get a new message
+         });
       };
       markAsRead();
       document.addEventListener("visibilitychange", markAsRead);
-      return () => document.removeEventListener("visibilitychange", markAsRead);
-   }, [newestMessageId, lastReadMessageId, submit]);
+      window.addEventListener("online", markAsRead);
+      return () => {
+         document.removeEventListener("visibilitychange", markAsRead);
+         window.removeEventListener("online", markAsRead);
+      };
+   }, [newestMessageId, lastReadMessageId]);
 };

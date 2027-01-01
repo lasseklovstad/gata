@@ -33,6 +33,11 @@ export const TextareaWithAutocomplete = ({
 
    const textarea = ref.current as unknown as HTMLTextAreaElement | null;
 
+   // The text can be removed from outside, e.g. when the message is sent
+   if (trigger && !value) {
+      setTrigger(null);
+   }
+
    const filteredPeople = trigger
       ? usersWithSubscription.filter((person) => {
            return person.name.toLowerCase().includes(searchValue.toLowerCase());
@@ -111,6 +116,8 @@ export const TextareaWithAutocomplete = ({
             {filteredPeople.length > 0 ? (
                <ComboboxOptions
                   static
+                  // Otherwise the send button can't be used while the list is shown
+                  modal={false}
                   className="border bg-popover rounded"
                   anchor={
                      optionsPlacement === "above"

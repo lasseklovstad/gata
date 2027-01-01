@@ -3,8 +3,9 @@ import type { PushSubscription } from "web-push";
 import { getQuote } from "~/routes/chat._index/quote";
 
 import { likeMapping } from "./gataEvent";
+import { getTaggedNames } from "./tags";
 import { getSubscriptionsForChat } from "../db/pushSubscriptions";
-import type { User } from "../db/user";
+import { getUserNames, type User } from "../db/user";
 import { sendPushNotification } from "../services/pushNoticiationService";
 
 type Subscription = Awaited<ReturnType<typeof getSubscriptionsForChat>>[number];
@@ -33,7 +34,8 @@ export const notifyNewChatMessage = async (
 ) => {
    const subscriptions = await getSubscriptionsForChat(userId);
    const preview = getPreview(message, numberOfImages);
-   const isTagged = (s: Subscription) => message.includes(`@${s.name}`);
+   const taggedNames = getTaggedNames(message, await getUserNames());
+   const isTagged = (s: Subscription) => taggedNames.has(s.name);
    const isAnswered = (s: Subscription) => s.userId === replyToUserId;
    const subscribed = subscriptions.filter((s) => !isTagged(s) && !s.chatUnsubscribed);
    await Promise.all([
