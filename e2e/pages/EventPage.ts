@@ -13,6 +13,8 @@ export const EventPage = (page: Page) => {
    const linkPolls = page.getByRole("link", { name: "Avstemninger" });
    const buttonSelectOrganizers = page.getByRole("button", { name: "Velg arrangører" });
 
+   const linkAddToCalendar = page.getByRole("link", { name: "Legg til i kalender" });
+
    const buttonAnswer = page.getByRole("button", { name: /^(Si ifra om du kommer|Endre svar)/ });
    const dialogAnswer = page.getByRole("dialog", { name: "Kommer du?" });
    const selectAnswer = dialogAnswer.getByRole("combobox", { name: "Svar" });
@@ -61,12 +63,16 @@ export const EventPage = (page: Page) => {
       await page.keyboard.press("Escape");
    };
 
-   const verifyDescription = async ({ title, description, startDate, startTime }: GataEventForm) => {
+   const verifyDescription = async ({ title, description, startDate, startTime, endDate }: GataEventForm) => {
       await expect(mainHeading).toHaveText(title);
       await expect(regionDescription).toContainText(description);
       if (startDate) {
          const startDateFormated = formatDate(startDate, "PPPP", { locale: nb });
          await expect(regionDescription).toContainText(`Startdato: ${startDateFormated}`);
+      }
+      if (endDate) {
+         const endDateFormated = formatDate(endDate, "PPPP", { locale: nb });
+         await expect(regionDescription).toContainText(`Sluttdato: ${endDateFormated}`);
       }
       if (startTime) {
          await expect(regionDescription).toContainText(`Tidspunkt: ${startTime}`);
@@ -82,6 +88,7 @@ export const EventPage = (page: Page) => {
       verifyDescription,
       linkPolls,
       selectOrganizers,
+      linkAddToCalendar,
       buttonAnswer,
       dialogAnswer,
       selectAnswer,

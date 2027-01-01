@@ -96,6 +96,16 @@ it("splits events into upcoming, without date and past", async () => {
    expect(titles(await getPastEvents(userId, today))).toEqual(["I går", "I fjor"]);
 });
 
+it("keeps an event upcoming through its last day", async () => {
+   const userId = await createUser("kari");
+   await createEvent(userId, "I morgen", { startDate: "2026-06-16", endDate: "2026-06-17" });
+   await createEvent(userId, "Siste dag i dag", { startDate: "2026-06-12", endDate: today });
+   await createEvent(userId, "Ferdig i går", { startDate: "2026-06-12", endDate: "2026-06-14" });
+
+   expect(titles(await getUpcomingEvents(userId, today))).toEqual(["Siste dag i dag", "I morgen"]);
+   expect(titles(await getPastEvents(userId, today))).toEqual(["Ferdig i går"]);
+});
+
 describe("events that are hidden or deleted", () => {
    const createEverywhere = async (createdBy: string, visibility: "everyone" | "event-organizers") => {
       const upcoming = await createEvent(createdBy, "Kommende", { startDate: "2026-07-01", visibility });

@@ -6,7 +6,7 @@ import { getPastEvents } from "~/.server/db/eventOverview";
 import { PageLayout } from "~/components/PageLayout";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
-import { formatLongDate, getDateInNorway } from "~/utils/date.utils";
+import { formatDateRange, getDateInNorway } from "~/utils/date.utils";
 import { transformCloudflare } from "~/utils/file.utils";
 import { RoleName } from "~/utils/roleUtils";
 
@@ -53,7 +53,7 @@ export default function PastEvents({ loaderData: { events } }: Route.ComponentPr
                               {event.title}
                            </Typography>
                            <Typography variant="mutedText" className="first-letter:uppercase">
-                              {formatLongDate(event.startDate)}
+                              {formatDateRange(event.startDate, event.endDate)}
                            </Typography>
                         </div>
                      </Link>

@@ -1,7 +1,7 @@
 import type { PushSubscription } from "web-push";
 import { z } from "zod";
 
-import { formatLongDate } from "~/utils/date.utils";
+import { formatDateRange } from "~/utils/date.utils";
 import { escapeHtml } from "~/utils/emailUtils";
 import type { EventSchema } from "~/utils/schemas/eventSchema";
 
@@ -46,7 +46,7 @@ export const updateParticipatingAndNotify = async (
 export const updateEventAndNotify = async (
    loggedInUser: User,
    eventId: number,
-   { startDate, startTime, description, title, visibility }: EventSchema,
+   { startDate, startTime, endDate, description, title, visibility }: EventSchema,
    shouldNotifyNewEvent: boolean,
    origin: string
 ) => {
@@ -55,6 +55,7 @@ export const updateEventAndNotify = async (
       description,
       startTime: startTime ?? null,
       startDate: startDate ?? null,
+      endDate: endDate ?? null,
       visibility,
    });
 
@@ -75,7 +76,13 @@ export const updateEventAndNotify = async (
    }
 };
 
-type NewEvent = { id: number; title: string; startDate?: string | null; startTime?: string | null };
+type NewEvent = {
+   id: number;
+   title: string;
+   startDate?: string | null;
+   startTime?: string | null;
+   endDate?: string | null;
+};
 
 const notifyNewEvent = async (loggedInUser: User, event: NewEvent, origin: string) => {
    const subscriptions = await getAllSubscriptions(loggedInUser.id);
@@ -91,7 +98,11 @@ const notifyNewEvent = async (loggedInUser: User, event: NewEvent, origin: strin
    await emailNewEvent(loggedInUser, event, origin);
 };
 
-const emailNewEvent = async (loggedInUser: User, { id, title, startDate, startTime }: NewEvent, origin: string) => {
+const emailNewEvent = async (
+   loggedInUser: User,
+   { id, title, startDate, startTime, endDate }: NewEvent,
+   origin: string
+) => {
    // One invalid address could make Resend refuse the emails to everyone
    const users = (await getSubscribedUsersWithoutPush(loggedInUser.id)).filter(
       ({ email }) => z.string().email().safeParse(email).success
@@ -99,7 +110,7 @@ const emailNewEvent = async (loggedInUser: User, { id, title, startDate, startTi
    const subject = `Nytt arrangement: ${title}`;
    const html = `
       <h1>${escapeHtml(title)}</h1>
-      <p>Dato: ${startDate ? formatLongDate(startDate) : "Ikke bestemt enda"}</p>
+      <p>Dato: ${startDate ? formatDateRange(startDate, endDate) : "Ikke bestemt enda"}</p>
       <p>Tidspunkt: ${startTime ? escapeHtml(startTime) : "Ikke bestemt enda"}</p>
       <p><a href="${origin}/event/${id}">Se arrangementet og si i fra om du kommer</a></p>
       <p>Du får denne e-posten fordi du har skrudd på e-post i profilen din på Gata, og ikke har push notifikasjoner.</p>
@@ -109,7 +120,7 @@ const emailNewEvent = async (loggedInUser: User, { id, title, startDate, startTi
 
 export const createEventAndNotify = async (
    loggedInUser: User,
-   { startDate, startTime, description, title, visibility }: EventSchema,
+   { startDate, startTime, endDate, description, title, visibility }: EventSchema,
    origin: string
 ) => {
    const eventId = await insertEvent({
@@ -117,12 +128,13 @@ export const createEventAndNotify = async (
       description,
       startTime: startTime ?? null,
       startDate: startDate ?? null,
+      endDate: endDate ?? null,
       createdBy: loggedInUser.id,
       visibility,
    });
 
    if (visibility === "everyone") {
-      await notifyNewEvent(loggedInUser, { id: eventId, title, startDate, startTime }, origin);
+      await notifyNewEvent(loggedInUser, { id: eventId, title, startDate, startTime, endDate }, origin);
    }
 
    return eventId;

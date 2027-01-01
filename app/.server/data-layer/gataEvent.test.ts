@@ -136,6 +136,15 @@ describe("email about a new event", () => {
       expect(emails[0].html).toContain(`href="https://gata.example.com/event/${id}"`);
    });
 
+   it("has both dates when the event lasts several days", async () => {
+      await addMember("kari");
+      await addMember("ola");
+
+      await createEvent({ endDate: "2027-06-07" });
+
+      expect(emails[0].html).toContain("lørdag 5. juni 2027 – mandag 7. juni 2027");
+   });
+
    it("says so when the date and time are not decided", async () => {
       await addMember("kari");
       await addMember("ola");

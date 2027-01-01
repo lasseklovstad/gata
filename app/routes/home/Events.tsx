@@ -5,7 +5,7 @@ import { href, Link } from "react-router";
 import type { User } from "~/.server/db/user";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
-import { formatLongDate } from "~/utils/date.utils";
+import { formatDateRange } from "~/utils/date.utils";
 
 import { NextEvent } from "./NextEvent";
 import type { MemberHomeData } from "./route";
@@ -50,7 +50,7 @@ export const Events = ({ today, nextEvent, upcomingEvents, eventsWithoutDate, lo
 
 type EventListProps = {
    title: string;
-   events: { id: number; title: string; startDate: string | null }[];
+   events: { id: number; title: string; startDate: string | null; endDate: string | null }[];
 };
 
 const EventList = ({ title, events }: EventListProps) => {
@@ -73,7 +73,7 @@ const EventList = ({ title, events }: EventListProps) => {
                         {event.title}
                         {event.startDate ? (
                            <span className="block text-sm first-letter:uppercase">
-                              {formatLongDate(event.startDate)}
+                              {formatDateRange(event.startDate, event.endDate)}
                            </span>
                         ) : null}
                      </span>

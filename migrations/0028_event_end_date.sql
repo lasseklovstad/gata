@@ -1,0 +1,1 @@
+ALTER TABLE `gata_event` ADD `end_date` text;

@@ -1,11 +1,11 @@
-import { formatDate } from "date-fns";
-import { nb } from "date-fns/locale";
+import { CalendarPlus } from "lucide-react";
 import { useId } from "react";
-import { Outlet, redirect } from "react-router";
+import { href, Link, Outlet, redirect } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
 import { updateEventAndNotify, updateParticipatingAndNotify } from "~/.server/data-layer/gataEvent";
+import { getRequiredVisibleEvent } from "~/.server/db/eventOverview";
 import {
    deleteEvent,
    deleteImageLike,
@@ -20,8 +20,10 @@ import {
 import { getUsers } from "~/.server/db/user";
 import { PageLayout } from "~/components/PageLayout";
 import { TabNavLink } from "~/components/TabNavLink";
+import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { getRequiredUser } from "~/utils/auth.server";
+import { formatLongDate } from "~/utils/date.utils";
 import { getAppOrigin } from "~/utils/env.server";
 import { transformCloudflare } from "~/utils/file.utils";
 import { isUserOrganizer } from "~/utils/gataEventUtils";
@@ -41,8 +43,8 @@ export const meta = ({ data }: Route.MetaArgs) => {
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
    const loggedInUser = await getRequiredUser(request);
    const eventId = z.coerce.number().parse(params.eventId);
-   const [event, users, numberOfImages, eventParticipants, coverImage] = await Promise.all([
-      getEvent(eventId),
+   const event = await getRequiredVisibleEvent(eventId, loggedInUser.id);
+   const [users, numberOfImages, eventParticipants, coverImage] = await Promise.all([
       getUsers(),
       getNumberOfImages(eventId),
       getEventParticipants(eventId),
@@ -191,14 +193,30 @@ export default function EventPage({
                </Typography>
                {event.startDate ? (
                   <Typography>
-                     Startdato:{" "}
-                     <span className="font-semibold">{formatDate(event.startDate, "PPPP", { locale: nb })}</span>
+                     Startdato: <span className="font-semibold">{formatLongDate(event.startDate)}</span>
+                  </Typography>
+               ) : null}
+               {event.endDate ? (
+                  <Typography>
+                     Sluttdato: <span className="font-semibold">{formatLongDate(event.endDate)}</span>
                   </Typography>
                ) : null}
                {event.startTime ? (
                   <Typography>
                      Tidspunkt: <span className="font-semibold">{event.startTime}</span>
                   </Typography>
+               ) : null}
+               {event.startDate ? (
+                  <Button
+                     as={Link}
+                     to={href("/event/:eventId/calendar", { eventId: event.id.toString() })}
+                     reloadDocument
+                     variant="outline"
+                     className="mt-2 gap-2"
+                  >
+                     <CalendarPlus />
+                     Legg til i kalender
+                  </Button>
                ) : null}
             </section>
             <Attending eventParticipants={eventParticipants} loggedInUser={loggedInUser} />
