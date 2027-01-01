@@ -1,10 +1,13 @@
 import type { PlaywrightTestConfig } from "@playwright/test";
 import { devices } from "@playwright/test";
 import "dotenv/config";
+import webpush from "web-push";
 
 import { azuriteAccount, getAzuriteEndpoint } from "./e2e/azuriteConfig.mjs";
 
 const azuriteEndpoint = getAzuriteEndpoint();
+// The ones in CI are not valid, and then nothing is sent to the push service
+const vapidKeys = webpush.generateVAPIDKeys();
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -75,6 +78,8 @@ const config: PlaywrightTestConfig = {
          command: "node --import ./e2e/mailbox.mjs --import ./instrument.server.mjs ./server.mjs",
          env: {
             RESEND_API_KEY: "test_key",
+            PWA_PUBLIC_KEY: vapidKeys.publicKey,
+            PWA_PRIVATE_KEY: vapidKeys.privateKey,
             AZURE_BLOB_ENDPOINT: azuriteEndpoint,
             AZURE_BLOB_NAME: azuriteAccount.name,
             AZURE_BLOB_KEY: azuriteAccount.key,
