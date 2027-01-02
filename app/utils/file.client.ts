@@ -67,7 +67,9 @@ export const fetchTokens = async ({
    if (chat) {
       searchParams.set("chat", "true");
    }
-   const response = await fetch(href("/api/sas-token") + "?" + searchParams.toString());
+   // Without coverage the request can hang instead of failing
+   const signal = AbortSignal.timeout(10_000);
+   const response = await fetch(href("/api/sas-token") + "?" + searchParams.toString(), { signal });
    return (await response.json()) as unknown as Awaited<ReturnType<typeof loader>>;
 };
 

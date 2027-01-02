@@ -177,6 +177,44 @@ test("Should tell that a reaction or message wasn't sent when the connection han
    await expect(chat.inputMessage).toHaveValue(draft);
 });
 
+test("Should keep the message and picture when the connection hangs before the upload", async ({ memberPage }) => {
+   const text = `Bilde i tunnelen ${Date.now()}`;
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.pickImages(["public/apple-touch-icon.png"]);
+   await chat.inputMessage.fill(text);
+   // Never answered
+   await memberPage.route("**/api/sas-token?*", () => {}, { times: 1 });
+
+   await chat.buttonSend.click();
+   await expect(memberPage.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+   await expect(chat.inputMessage).toHaveValue(text);
+
+   await chat.buttonSend.click();
+   await expect(chat.getMessage(text).getByRole("button", { name: "Se bilde i fullskjerm" })).toBeVisible();
+});
+
+test("Should keep what is being written when a notification is opened", async ({ memberPage }) => {
+   const chat = ChatPage(memberPage);
+   await chat.goto();
+   await chat.pickImages(["public/apple-touch-icon.png"]);
+   await chat.inputMessage.fill("Et utkast");
+   await memberPage.evaluate(() => navigator.serviceWorker.ready);
+   const [serviceWorker] = memberPage.context().serviceWorkers();
+
+   // What sw.js does when a notification is tapped, which Playwright can't do
+   await serviceWorker.evaluate(async () => {
+      const { clients } = globalThis as unknown as {
+         clients: { matchAll: () => Promise<{ postMessage: (message: unknown) => void }[]> };
+      };
+      (await clients.matchAll())[0].postMessage({ url: "/chat?messageId=1" });
+   });
+
+   await expect(memberPage).toHaveURL(/messageId=1$/);
+   await expect(chat.inputMessage).toHaveValue("Et utkast");
+   await expect(chat.selectedImages).toHaveCount(1);
+});
+
 test("Should not wait for a slow push service when a message is sent", async ({ memberPage, adminPage }) => {
    // Accepts the connection, but never answers
    const pushService = createServer().listen(0);
