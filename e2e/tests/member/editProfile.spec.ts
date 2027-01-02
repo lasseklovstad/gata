@@ -73,3 +73,25 @@ test("Should turn memories off and on without changing the other settings", asyn
       await expect(email).toBeChecked({ checked: hadEmail });
    }
 });
+
+test("Should undo changed switches when the dialog is cancelled", async ({ memberPage }) => {
+   await memberPage.goto("/home");
+   const header = new GataHeader(memberPage);
+   const dialog = memberPage.getByRole("dialog").filter({ hasText: "Rediger profil" });
+   const memories = dialog.getByRole("switch", { name: "Minner" });
+   const email = dialog.getByRole("switch", { name: "E-post" });
+
+   await header.clickMenuItem("Rediger profil");
+   const hadMemories = await memories.isChecked();
+   const hadEmail = await email.isChecked();
+   await memories.click();
+   await email.click();
+   await expect(memories).toBeChecked({ checked: !hadMemories });
+   await expect(email).toBeChecked({ checked: !hadEmail });
+   await dialog.getByRole("button", { name: "Avbryt" }).click();
+   await expect(dialog).toBeHidden();
+
+   await header.clickMenuItem("Rediger profil");
+   await expect(memories).toBeChecked({ checked: hadMemories });
+   await expect(email).toBeChecked({ checked: hadEmail });
+});
