@@ -1,4 +1,4 @@
-import { Mail, MessageCircle } from "lucide-react";
+import { History, Mail, MessageCircle } from "lucide-react";
 import type { Area, Point } from "react-easy-crop";
 import Cropper from "react-easy-crop";
 
@@ -83,6 +83,18 @@ export const UserForm = ({ user, crop, picture, setCrop, setPicture, setZoom, zo
             <FormControl render={(props) => <Switch {...props} defaultChecked={user.subscribe} />} />
          </FormItem>
          <PushSubscription />
+         <FormItem name="memoryNotifications" className="border p-2 flex justify-between items-center rounded">
+            <div>
+               <FormLabel className="flex gap-2 items-center">
+                  <History /> Minner
+               </FormLabel>
+               <FormDescription>
+                  Få push notifikasjon om bilder fra arrangementer du deltok på samme dag tidligere år, høyst to ganger
+                  i året
+               </FormDescription>
+            </div>
+            <FormControl render={(props) => <Switch {...props} defaultChecked={user.memoryNotifications} />} />
+         </FormItem>
          {isMember(user) ? (
             <FormItem name="chatSubscription" className="border p-2 flex justify-between items-center rounded">
                <div>

@@ -120,3 +120,35 @@ test("Should find past events in the archive", async ({ memberPage }) => {
    await EventPage(memberPage).deleteEvent();
    await expect(homePage.memberWelcomeTitle).toBeVisible();
 });
+
+test("Should open the photos of an event from the same day two years ago", async ({ memberPage }) => {
+   const homePage = HomePage(memberPage);
+   const title = "Julebordet for to år siden";
+   const startDate = formatDate(subYears(parseISO(getDateInNorway(new Date())), 2), "yyyy-MM-dd");
+   const response = await memberPage.request.post("/home/new-event", {
+      form: { title, startDate, visibility: "everyone" },
+   });
+   const eventPath = new URL(response.url()).pathname;
+   const cloudId = `${Date.now()}-memory`;
+   // A file in the app itself, which is faster than uploading
+   await memberPage.request.post(`${eventPath}/images`, {
+      form: {
+         intent: "upload-media",
+         "files[0].id": cloudId,
+         "files[0].type": "image/png",
+         "files[0].url": "/apple-touch-icon.png",
+      },
+   });
+
+   await homePage.goto();
+   await expect(homePage.listMemories.getByRole("listitem")).toContainText(["2 år siden"]);
+   await homePage.listMemories.getByRole("link", { name: title }).click();
+   await expect(memberPage).toHaveURL(`${eventPath}/images`);
+   await expect(EventPage(memberPage).mainHeading).toHaveText(title);
+
+   // An event with photos can't be deleted
+   await memberPage.request.delete(`${eventPath}/images`, { form: { intent: "deleteImages", image: cloudId } });
+   await memberPage.goto(eventPath);
+   await EventPage(memberPage).deleteEvent();
+   await expect(homePage.memberWelcomeTitle).toBeVisible();
+});

@@ -1,6 +1,12 @@
 import type { PushSubscription } from "web-push";
 
-import { formatCountdown, getDateInNorway, getHourInNorway, getSecondsUntilMidnightInNorway } from "~/utils/date.utils";
+import {
+   formatCountdown,
+   formatYearsAgo,
+   getDateInNorway,
+   getHourInNorway,
+   getSecondsUntilMidnightInNorway,
+} from "~/utils/date.utils";
 
 import { getSubscriptionByUserId } from "../db/pushSubscriptions";
 import { claimReminders, releaseReminders, type DueReminder } from "../db/reminder";
@@ -12,7 +18,7 @@ const LAST_HOUR = 20;
 
 const RETRY_DELAYS = [10_000, 60_000, 5 * 60_000];
 
-const createNotification = (reminder: DueReminder, today: string) => {
+const createNotification = (reminder: DueReminder, today: string): { title?: string; body: string; url: string } => {
    const { eventId, eventTitle } = reminder;
    switch (reminder.type) {
       case "tomorrow": {
@@ -29,6 +35,12 @@ const createNotification = (reminder: DueReminder, today: string) => {
             body: `⏰ Du har ikke stemt i avstemningen ${reminder.pollName} i arrangement ${eventTitle}`,
             url: `/event/${eventId}/polls`,
          };
+      case "memory":
+         return {
+            title: "På denne dagen",
+            body: `${formatYearsAgo(reminder.startDate, today)} ${eventTitle} 📷`,
+            url: `/event/${eventId}/images`,
+         };
    }
 };
 
@@ -43,15 +55,15 @@ export const sendDailyReminders = async (now: Date, retryDelays = RETRY_DELAYS) 
       return;
    }
    const today = getDateInNorway(now);
-   // "I morgen" is wrong the next day, so don't deliver to devices that are offline until then
+   // "I morgen" and "3 år siden" are wrong the next day, so don't deliver to devices that are offline until then
    const timeToLiveSeconds = getSecondsUntilMidnightInNorway(now);
    const results = await Promise.all(
       claimReminders(today).map(async (reminder) => {
-         const { body, url } = createNotification(reminder, today);
+         const { title, body, url } = createNotification(reminder, today);
          const subscriptions = await getSubscriptionByUserId(reminder.userId);
          const result = await sendPushNotification(
             subscriptions.map((s) => s.subscription as PushSubscription),
-            { body, data: { url }, icon: "/logo192.png" },
+            { title, body, data: { url }, icon: "/logo192.png" },
             { timeToLiveSeconds, retryDelays }
          );
          return { ...result, reminder };

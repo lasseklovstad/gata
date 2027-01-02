@@ -1,6 +1,7 @@
 import {
    getEventAnswers,
    getEventsWithoutDate,
+   getMemories,
    getRecentActivity,
    getUpcomingEvents,
 } from "~/.server/db/eventOverview";
@@ -20,10 +21,11 @@ import { MemberHome } from "./MemberHome";
 
 const getMemberHome = async (loggedInUser: User) => {
    const today = getDateInNorway(new Date());
-   const [reports, [nextEvent, ...upcomingEvents], eventsWithoutDate, activities] = await Promise.all([
+   const [reports, [nextEvent, ...upcomingEvents], eventsWithoutDate, memories, activities] = await Promise.all([
       getReportsWithContent(ReportType.NEWS),
       getUpcomingEvents(loggedInUser.id, today),
       getEventsWithoutDate(loggedInUser.id),
+      getMemories(loggedInUser.id, today),
       getRecentActivity(loggedInUser.id),
    ]);
    return {
@@ -33,6 +35,7 @@ const getMemberHome = async (loggedInUser: User) => {
       nextEvent: nextEvent ? { ...nextEvent, answers: await getEventAnswers(nextEvent.id) } : undefined,
       upcomingEvents,
       eventsWithoutDate,
+      memories,
       activities,
    };
 };

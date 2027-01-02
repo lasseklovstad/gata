@@ -47,6 +47,7 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
    const [crop, setCrop] = useState({ x: 0, y: 0 });
    const [zoom, setZoom] = useState(1);
    const [area, setArea] = useState<Area>();
+   const [formKey, setFormKey] = useState(0);
 
    const closeEditDialog = editProfileDialog.close;
    useEffect(() => {
@@ -62,6 +63,8 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
       setArea(undefined);
       setZoom(1);
       setCrop({ x: 0, y: 0 });
+      // The switches keep their own state, which a form reset doesn't change
+      setFormKey((key) => key + 1);
    };
 
    const handleSubmit = async (formData: FormData) => {
@@ -149,6 +152,7 @@ export const UserMenu = ({ roleText, isAuthenticated, loggedInUser }: UserMenuPr
                   <DialogHeading>Rediger profil</DialogHeading>
                   <FormProvider errors={fetcher.data && "errors" in fetcher.data ? fetcher.data.errors : undefined}>
                      <UserForm
+                        key={formKey}
                         user={loggedInUser}
                         crop={crop}
                         picture={picture}

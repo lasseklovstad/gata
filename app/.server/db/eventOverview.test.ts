@@ -9,6 +9,7 @@ import { RoleName } from "~/utils/roleUtils";
 import {
    getEventAnswers,
    getEventsWithoutDate,
+   getMemories,
    getPastEvents,
    getRecentActivity,
    getUpcomingEvents,
@@ -181,6 +182,48 @@ describe("getPastEvents cover", () => {
       await uploadImages(newest, ["newest"]);
 
       expect((await getPastEvents(userId, today)).map((event) => event.coverUrl)).toEqual(["/newest", "/oldest"]);
+   });
+});
+
+describe("getMemories", () => {
+   it("has events that started on this date every second year back, the most recent first", async () => {
+      const userId = await createUser("kari");
+      const dates = [
+         "2020-06-15",
+         "2024-06-15",
+         "2023-06-15",
+         "2025-06-15",
+         "2024-06-14",
+         "2024-05-15",
+         "2026-06-15",
+         "2028-06-15",
+      ];
+      for (const startDate of dates) {
+         await uploadImages(await createEvent(userId, startDate, { startDate }), [startDate]);
+      }
+
+      expect(await getMemories(userId, today)).toMatchObject([
+         { title: "2024-06-15", coverUrl: "/2024-06-15" },
+         { title: "2020-06-15", coverUrl: "/2020-06-15" },
+      ]);
+   });
+
+   it("leaves out events that are deleted or without photos, and hidden events for others", async () => {
+      const organizer = await createUser("kari");
+      const other = await createUser("ola");
+      const startDate = "2024-06-15";
+      const deleted = await createEvent(organizer, "Slettet", { startDate });
+      await uploadImages(deleted, ["a"]);
+      await deleteEvent(deleted);
+      await uploadImages(await createEvent(organizer, "Slettet bilde", { startDate }), ["b"]);
+      await deleteEventCloudinaryImage("b");
+      await uploadImages(await createEvent(organizer, "Video", { startDate }), ["c"], undefined, "video/mp4");
+      await createEvent(organizer, "Uten bilder", { startDate });
+      const hidden = await createEvent(organizer, "Skjult", { startDate, visibility: "event-organizers" });
+      await uploadImages(hidden, ["d"]);
+
+      expect(titles(await getMemories(organizer, today))).toEqual(["Skjult"]);
+      expect(titles(await getMemories(other, today))).toEqual([]);
    });
 });
 

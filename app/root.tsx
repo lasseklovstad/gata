@@ -183,12 +183,14 @@ export const action = async ({ request }: Route.ActionArgs) => {
             picture: form.picture,
             originalPicture: form.originalPicture,
             subscribe: form.emailSubscription,
+            memoryNotifications: form.memoryNotifications,
             chatUnsubscribed,
          });
       } else {
          await updateUser(loggedInUser.id, {
             name: form.name,
             subscribe: form.emailSubscription,
+            memoryNotifications: form.memoryNotifications,
             chatUnsubscribed,
          });
       }
