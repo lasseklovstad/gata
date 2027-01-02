@@ -1,8 +1,9 @@
-import { href, Link } from "react-router";
+import { href, Link, useLocation } from "react-router";
 
 import type { User } from "~/.server/db/user";
 
 import { SideBar } from "./Sidebar";
+import { UnreadBadge } from "./UnreadBadge";
 import { UserMenu } from "./UserMenu";
 import { isAdmin, isMember } from "../../utils/roleUtils";
 import { Button } from "../ui/button";
@@ -10,20 +11,26 @@ import { Button } from "../ui/button";
 type ResponsiveAppBarProps = {
    isLoggedIn: boolean;
    loggedInUser: User | undefined;
+   unreadChatMessages: number;
 };
 
-export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser }: ResponsiveAppBarProps) => {
+export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser, unreadChatMessages }: ResponsiveAppBarProps) => {
    const isUserMember = isMember(loggedInUser);
    const isUserAdmin = isAdmin(loggedInUser);
+   // New messages are seen right away in the chat, so the number would only flicker there
+   const unread = useLocation().pathname === href("/chat") ? 0 : unreadChatMessages;
 
-   const filteredPages = [
+   const pages: { name: string; url: string; isMember?: boolean; unread?: number }[] = [
       { name: "Hjem", url: href("/home") },
+      // Admins who are not members can't read it
+      ...(isUserMember ? [{ name: "Prat", url: href("/chat"), unread }] : []),
       { name: "Medlemmer", url: href("/members"), isMember: true },
       { name: "Ansvarsposter", url: href("/responsibility"), isMember: true },
       { name: "Aktuelle dokumenter", url: href("/report"), isMember: true },
       { name: "Tidslinje", url: href("/tidslinje"), isMember: true },
       { name: "Arkiv", url: "https://1drv.ms/f/s!Aimiul1gt9LbrA10geM-AnPDKFoY", isMember: true },
-   ].filter((page) => {
+   ];
+   const filteredPages = pages.filter((page) => {
       return !page.isMember || isUserMember || isUserAdmin;
    });
 
@@ -49,7 +56,7 @@ export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser }: ResponsiveAppBarP
                </Link>
 
                <div className="flex grow md:hidden">
-                  <SideBar items={filteredPages} />
+                  <SideBar items={filteredPages} unread={unread} />
                </div>
                <Link to="/home" className="grow md:hidden">
                   <span className="sr-only">Gå hjem</span>
@@ -68,6 +75,7 @@ export const ResponsiveAppBar = ({ isLoggedIn, loggedInUser }: ResponsiveAppBarP
                      return (
                         <Button key={page.url} variant="header" as={Link} to={page.url}>
                            {page.name}
+                           <UnreadBadge count={page.unread} className="ml-2" />
                         </Button>
                      );
                   })}

@@ -22,7 +22,7 @@ import { isUserOrganizer } from "~/utils/gataEventUtils";
 import { badRequest } from "~/utils/responseUtils";
 
 import type { Route } from "./+types/route";
-import { uploadFilesIntent, UploadFilesSchema } from "./uploadFilesAction";
+import { toCloudinaryImage, uploadFilesIntent, UploadFilesSchema } from "./uploadFilesAction";
 
 export const loader = async ({ request, params }: Route.LoaderArgs) => {
    const eventId = z.coerce.number().parse(params.eventId);
@@ -46,16 +46,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
 
    if (intent === uploadFilesIntent) {
       const form = UploadFilesSchema.parse(formdata);
-      await insertAzureBlob(
-         eventId,
-         form.files.map((file) => ({
-            cloudId: file.id,
-            cloudUrl: file.url,
-            height: file.height ?? 0,
-            width: file.width ?? 0,
-            type: file.type,
-         }))
-      );
+      await insertAzureBlob(eventId, form.files.map(toCloudinaryImage));
       await notifyParticipantsImagesIsUploaded(loggedInUser, eventId);
       return { ok: true };
    }

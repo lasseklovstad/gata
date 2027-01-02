@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 
 import type { CloudinaryImage } from "db/schema";
 import { Button } from "~/components/ui/button";
-import { LikeButton } from "~/routes/event.$eventId._index/LikeButton";
-import { Likes } from "~/routes/event.$eventId._index/Likes";
 import { cn } from "~/utils";
 import { useDialog } from "~/utils/dialogUtils";
 import { getIsVideo, getMediaSizeProps, transformCloudflare } from "~/utils/file.utils";
 import { useSwipe } from "~/utils/useSwipe";
 
+import { LikeButton } from "./messages/LikeButton";
+import { Likes } from "./messages/Likes";
 import { Typography } from "./ui/typography";
 
 type Props = {
@@ -175,22 +175,24 @@ export const CloudImageFullscreen = ({
                   </Typography>
                ) : null}
             </div>
-            <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/40 px-4 py-2 text-white flex flex-col items-center gap-2">
-               <Likes likes={cloudImage.likes} size="normal" />
-               {editReactions ? (
-                  <LikeButton
-                     targetId={cloudImage.cloudId}
-                     targetIdKey="cloudId"
-                     intent="likeImage"
-                     actionPath={`/event/${editReactions.eventId}`}
-                     loggedInUserId={editReactions.loggedInUserId}
-                     likes={cloudImage.likes}
-                     size="normal"
-                     inline
-                     className="[&_button]:bg-white/90 [&_button]:text-black"
-                  />
-               ) : null}
-            </div>
+            {editReactions || cloudImage.likes.length > 0 ? (
+               <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/40 px-4 py-2 text-white flex flex-col items-center gap-2">
+                  <Likes likes={cloudImage.likes} size="normal" />
+                  {editReactions ? (
+                     <LikeButton
+                        targetId={cloudImage.cloudId}
+                        targetIdKey="cloudId"
+                        intent="likeImage"
+                        actionPath={`/event/${editReactions.eventId}`}
+                        loggedInUserId={editReactions.loggedInUserId}
+                        likes={cloudImage.likes}
+                        size="normal"
+                        inline
+                        className="[&_button]:bg-white/90 [&_button]:text-black"
+                     />
+                  ) : null}
+               </div>
+            ) : null}
          </dialog>
       </>
    );

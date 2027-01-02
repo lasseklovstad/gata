@@ -16,10 +16,14 @@ import {
    insertEventMessage,
    insertEventMessageReply,
    insertMessageLike,
+   isMessageInEvent,
 } from "~/.server/db/gataEvent";
 import { getAllUsersWithSubscription } from "~/.server/db/pushSubscriptions";
 import { AvatarUserButton } from "~/components/AvatarUser";
 import { CloudImageGallery } from "~/components/CloudImageGallery";
+import { LikeButton } from "~/components/messages/LikeButton";
+import { Likes } from "~/components/messages/Likes";
+import { Message } from "~/components/messages/Message";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { cn } from "~/utils";
@@ -27,13 +31,11 @@ import { getRequiredUser } from "~/utils/auth.server";
 import { formatDateTime } from "~/utils/date.utils";
 import { emitter } from "~/utils/events/emitter.server";
 import { useLiveLoader } from "~/utils/events/use-live-loader";
+import { badRequest } from "~/utils/responseUtils";
 import { createEventMessageSchema, likeMessageSchema, newEventMessageReplySchema } from "~/utils/schemas/eventSchema";
 import { transformErrorResponse } from "~/utils/validateUtils";
 
 import type { Route } from "./+types/route";
-import { LikeButton } from "./LikeButton";
-import { Likes } from "./Likes";
-import { Message } from "./Message";
 import { NewMessageForm } from "./NewMessageForm";
 import { ReplyList } from "./ReplyList";
 import { ReplyMessageForm } from "./ReplyMessageForm";
@@ -49,6 +51,13 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
       getAllUsersWithSubscription(loggedInUser.id),
    ]);
    return { polls, cloudinaryImages, eventId, messages, loggedInUser, usersWithSubscription };
+};
+
+/** Only members can write in the chat, so its messages can't be reached through an event */
+const requireMessageInEvent = async (eventId: number, messageId: number) => {
+   if (!(await isMessageInEvent(eventId, messageId))) {
+      throw badRequest("Innlegget finnes ikke i dette arrangementet");
+   }
 };
 
 export const action = async ({ request, params }: Route.ActionArgs) => {
@@ -76,6 +85,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
          return transformErrorResponse(parsedForm.error);
       }
       const { reply, messageId } = parsedForm.data;
+      await requireMessageInEvent(eventId, messageId);
       const replyId = await insertEventMessageReply(loggedInUser.id, messageId, reply);
       await notifyParticipantsReplyToPost(loggedInUser, eventId, messageId, replyId, reply);
       startEmit();
@@ -83,6 +93,7 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
    }
    if (intent === "likeMessage") {
       const { messageId, type } = likeMessageSchema.parse(formData);
+      await requireMessageInEvent(eventId, messageId);
       if (request.method === "POST") {
          await insertMessageLike(loggedInUser.id, messageId, type);
          await notifyParticipantLikeOnPost(loggedInUser, eventId, messageId, type);

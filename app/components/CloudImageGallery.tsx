@@ -1,10 +1,10 @@
 import { useState } from "react";
 
 import type { CloudinaryImage } from "db/schema";
-import { Likes } from "~/routes/event.$eventId._index/Likes";
 
 import { CloudImageButton } from "./CloudImageButton";
 import { CloudImageFullscreen } from "./CloudImageFullscreen";
+import { Likes } from "./messages/Likes";
 
 type Props = {
    cloudImages: (CloudinaryImage & {

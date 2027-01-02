@@ -9,6 +9,8 @@ export function useLiveLoader() {
    const { revalidate } = useRevalidator();
 
    useEffect(() => {
+      // The first event comes when it has connected
+      if (data === null) return;
       void revalidate();
    }, [data]);
 }

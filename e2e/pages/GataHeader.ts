@@ -33,8 +33,13 @@ export class GataHeader {
    }
 
    async clickMenuItem(name: "Min side" | "Rediger profil") {
-      await this.menuButton.click();
-      await this.page.getByRole("menuitem", { name }).click();
+      const item = this.page.getByRole("menuitem", { name });
+      // The menu only opens after React has hydrated
+      await expect(async () => {
+         await this.menuButton.click({ timeout: 500 });
+         await expect(item).toBeVisible({ timeout: 500 });
+      }).toPass();
+      await item.click();
    }
 
    async chooseTheme(name: "System" | "Lys" | "Mørk") {

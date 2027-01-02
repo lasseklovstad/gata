@@ -7,11 +7,13 @@ export function createEventStream(request: Request, eventName: string) {
       // Per-connection counter. Date.now() collides when two events fire within the
       // same millisecond, producing an identical payload — useEventSource then sees
       // no change and skips revalidation, so rapid successive updates get dropped.
+      // The connection id does the same for the first event after a reconnect.
+      const connectionId = crypto.randomUUID();
       let id = 0;
       const handle = () => {
          try {
             send({
-               data: String(id++),
+               data: `${connectionId}-${id++}`,
             });
          } catch {
             // The client disconnected and its underlying stream controller was torn
@@ -25,6 +27,8 @@ export function createEventStream(request: Request, eventName: string) {
       };
 
       emitter.addListener(eventName, handle);
+      // Something can have happened after the page was loaded, or while the connection was down
+      handle();
 
       return () => {
          emitter.removeListener(eventName, handle);

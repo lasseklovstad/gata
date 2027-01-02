@@ -16,6 +16,9 @@ _Avoid_: Auth0 user (only in code comments referencing the provider).
 The last time we observed an **External User** being active on the site (any page load), not the last time they authenticated. Stored on the External User, written by the root loader on every page load. Shown as "Sist aktiv".
 _Avoid_: Last login / "Sist innlogget" — misleading because the 400-day session cookie means authentication rarely happens.
 
+**Chat** (`/chat`, shown as "Prat"):
+The one shared conversation that doesn't belong to an event. Only for members. It's a single stream of messages, where a reply quotes another message, unlike the posts in an event, which each have their own list of replies.
+
 ## Relationships
 
 - A **User** links one or more **External Users**; one is the primary identity.

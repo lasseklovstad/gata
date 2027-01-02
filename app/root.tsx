@@ -19,12 +19,14 @@ import {
    ScrollRestoration,
    isRouteErrorResponse,
    useLoaderData,
+   useMatches,
    useRevalidator,
    useRouteLoaderData,
 } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/root";
+import { getNumberOfUnreadChatMessages } from "./.server/db/chat";
 import { getPushEndpoints } from "./.server/db/pushSubscriptions";
 import {
    getOptionalUserFromExternalUserId,
@@ -37,9 +39,11 @@ import { PushSubscriptionProvider } from "./components/PushSubscriptionContext";
 import { ResponsiveAppBar } from "./components/ResponsiveAppBar/ResponsiveAppBar";
 import { Button } from "./components/ui/button";
 import { Typography } from "./components/ui/typography";
+import { cn } from "./utils";
 import { getRequiredUser, getUserSession } from "./utils/auth.server";
 import { getEnv } from "./utils/env.server";
 import { badRequest } from "./utils/responseUtils";
+import { isMember } from "./utils/roleUtils";
 import { profileSchema } from "./utils/schemas/profileSchema";
 import { useTheme, type Theme } from "./utils/theme";
 import { usePullToRefresh } from "./utils/usePullToRefresh";
@@ -130,6 +134,10 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    return {
       sessionUser,
       loggedInUser,
+      unreadChatMessages:
+         loggedInUser && isMember(loggedInUser)
+            ? await getNumberOfUnreadChatMessages(loggedInUser.id, loggedInUser.chatLastReadMessageId)
+            : 0,
       pushEndpoints: loggedInUser ? await getPushEndpoints(loggedInUser.id) : [],
       ENV: getEnv(),
    };
@@ -167,17 +175,21 @@ export const action = async ({ request }: Route.ActionArgs) => {
          return transformErrorResponse(formResult.error);
       }
       const form = formResult.data;
+      // The switch is only shown to members
+      const chatUnsubscribed = isMember(loggedInUser) ? !form.chatSubscription : undefined;
       if (form.picture) {
          await updateUser(loggedInUser.id, {
             name: form.name,
             picture: form.picture,
             originalPicture: form.originalPicture,
             subscribe: form.emailSubscription,
+            chatUnsubscribed,
          });
       } else {
          await updateUser(loggedInUser.id, {
             name: form.name,
             subscribe: form.emailSubscription,
+            chatUnsubscribed,
          });
       }
       return { ok: true };
@@ -186,8 +198,14 @@ export const action = async ({ request }: Route.ActionArgs) => {
    throw badRequest("Invalid intent");
 };
 
-export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpoints, ENV } }: Route.ComponentProps) {
+export type RouteHandle = { isFullHeight?: boolean };
+
+export default function App({
+   loaderData: { sessionUser, loggedInUser, unreadChatMessages, pushEndpoints, ENV },
+}: Route.ComponentProps) {
    useRevalidateOnFocus();
+   // Like the chat, which scrolls inside the page
+   const isFullHeight = useMatches().some(({ handle }) => (handle as RouteHandle | undefined)?.isFullHeight);
 
    const userId = loggedInUser?.id;
    useEffect(() => {
@@ -198,12 +216,21 @@ export default function App({ loaderData: { sessionUser, loggedInUser, pushEndpo
    return (
       <PushSubscriptionProvider pwaPublicKey={ENV.PWA_PUBLIC_KEY} pushEndpoints={pushEndpoints}>
          {userId ? <AskForPushDialog /> : null}
-         <div className="flex flex-col min-h-lvh">
-            <ResponsiveAppBar isLoggedIn={!!sessionUser} loggedInUser={loggedInUser} />
-            <main className="mb-8 max-w-[1000px] w-full me-auto ms-auto px-4">
+         <div className={cn("flex flex-col", isFullHeight ? "h-dvh" : "min-h-lvh")}>
+            <ResponsiveAppBar
+               isLoggedIn={!!sessionUser}
+               loggedInUser={loggedInUser}
+               unreadChatMessages={unreadChatMessages}
+            />
+            <main className={cn("max-w-[1000px] w-full me-auto ms-auto", isFullHeight ? "grow min-h-0" : "mb-8 px-4")}>
                <Outlet />
             </main>
-            <footer className="p-4 flex gap-4 max-w-[1000px] w-full ms-auto me-auto mt-auto items-center flex-wrap">
+            <footer
+               className={cn(
+                  "p-4 flex gap-4 max-w-[1000px] w-full ms-auto me-auto mt-auto items-center flex-wrap",
+                  isFullHeight && "hidden"
+               )}
+            >
                <Button variant="link" as={Link} to="/privacy">
                   Privacy
                </Button>

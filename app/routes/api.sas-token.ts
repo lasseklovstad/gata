@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getRequiredUser } from "~/utils/auth.server";
 import { createBlobSas } from "~/utils/azure.server";
+import { RoleName } from "~/utils/roleUtils";
 
 import type { Route } from "./+types/api.sas-token";
 
@@ -14,7 +15,8 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
    const reportId = z.string().nullable().parse(searchParams.get("reportId"));
    const userId = z.string().nullable().parse(searchParams.get("userId"));
    const numberOfFiles = z.coerce.number().max(100).parse(searchParams.get("numberOfFiles"));
-   await getRequiredUser(request);
+   const isChat = searchParams.get("chat") === "true";
+   await getRequiredUser(request, isChat ? [RoleName.Member] : undefined);
    const endpoint = process.env.AZURE_BLOB_ENDPOINT ?? `https://${process.env.AZURE_BLOB_NAME}.blob.core.windows.net`;
    const containerName = process.env.NODE_ENV === "production" ? "gata" : "gata-local";
 
@@ -23,7 +25,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
          .fill(null)
          .map(async () => {
             const id = crypto.randomUUID();
-            const blobName = getBlobName({ eventId, id, reportId, userId });
+            const blobName = getBlobName({ eventId, id, isChat, reportId, userId });
             return {
                id,
                token: await createBlobSas({
@@ -46,11 +48,13 @@ const getBlobName = ({
    eventId,
    reportId,
    id,
+   isChat,
    userId,
 }: {
    eventId?: number | null;
    reportId?: string | null;
    userId?: string | null;
+   isChat: boolean;
    id: string;
 }) => {
    if (eventId) {
@@ -61,6 +65,9 @@ const getBlobName = ({
    }
    if (userId) {
       return `user/${userId}/${id}`;
+   }
+   if (isChat) {
+      return `chat/${id}`;
    }
    throw new Error("Could not generate blobname for token!");
 };

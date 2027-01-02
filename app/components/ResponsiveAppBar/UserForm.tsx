@@ -1,8 +1,9 @@
-import { Mail } from "lucide-react";
+import { Mail, MessageCircle } from "lucide-react";
 import type { Area, Point } from "react-easy-crop";
 import Cropper from "react-easy-crop";
 
 import type { User } from "~/.server/db/user";
+import { isMember } from "~/utils/roleUtils";
 
 import { PushSubscription } from "./PushSubscription";
 import { FormControl, FormDescription, FormItem, FormLabel, FormMessage } from "../ui/form";
@@ -82,6 +83,19 @@ export const UserForm = ({ user, crop, picture, setCrop, setPicture, setZoom, zo
             <FormControl render={(props) => <Switch {...props} defaultChecked={user.subscribe} />} />
          </FormItem>
          <PushSubscription />
+         {isMember(user) ? (
+            <FormItem name="chatSubscription" className="border p-2 flex justify-between items-center rounded">
+               <div>
+                  <FormLabel className="flex gap-2 items-center">
+                     <MessageCircle /> Notifikasjoner fra praten
+                  </FormLabel>
+                  <FormDescription>
+                     Krever pushnotifikasjoner. Du får fortsatt beskjed når noen tagger deg, selv om du skrur av
+                  </FormDescription>
+               </div>
+               <FormControl render={(props) => <Switch {...props} defaultChecked={!user.chatUnsubscribed} />} />
+            </FormItem>
+         ) : null}
       </>
    );
 };
