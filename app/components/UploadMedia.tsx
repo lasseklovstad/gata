@@ -6,8 +6,7 @@ import { Input } from "~/components/ui/input";
 import { Typography } from "~/components/ui/typography";
 import type { action } from "~/routes/event.$eventId.images/route";
 import { uploadFilesIntent } from "~/routes/event.$eventId.images/uploadFilesAction";
-import { fetchTokens, getMediaDimensions } from "~/utils/file.client";
-import { uploadNewBlob } from "~/utils/file.utils";
+import { appendUploadedFiles, fetchTokens, uploadMediaFile, type UploadedFile } from "~/utils/file.client";
 
 type Props = {
    eventId: number;
@@ -20,7 +19,7 @@ export const UploadMedia = ({ eventId }: Props) => {
 
    const uploadFiles = async (files: FileList | null) => {
       if (files && files.length > 0) {
-         const uploadedFiles: { id: string; type: string; width?: number; height?: number; url: string }[] = [];
+         const uploadedFiles: UploadedFile[] = [];
          const sasTokens = await fetchTokens({ numberOfFiles: files.length, eventId });
          for (let i = 0; i < files.length; i++) {
             try {
@@ -33,13 +32,7 @@ export const UploadMedia = ({ eventId }: Props) => {
                if (!file) {
                   throw new Error("Could not find file");
                }
-               const dimensions = await getMediaDimensions(file);
-               const uploadResponse = await uploadNewBlob(file, token);
-               uploadedFiles.push({
-                  ...uploadResponse,
-                  ...(dimensions && { width: dimensions.width, height: dimensions.height }),
-                  url: token.url,
-               });
+               uploadedFiles.push(await uploadMediaFile(file, token));
             } catch (e: unknown) {
                console.error(e);
                captureException(e);
@@ -47,17 +40,7 @@ export const UploadMedia = ({ eventId }: Props) => {
          }
          if (uploadedFiles.length === 0) return;
          const formData = new FormData();
-         uploadedFiles.forEach((file, index) => {
-            formData.append(`files[${index}].id`, file.id);
-            formData.append(`files[${index}].type`, file.type);
-            formData.append(`files[${index}].url`, file.url);
-            if (file.width !== undefined) {
-               formData.append(`files[${index}].width`, file.width.toString());
-            }
-            if (file.height !== undefined) {
-               formData.append(`files[${index}].height`, file.height.toString());
-            }
-         });
+         appendUploadedFiles(formData, uploadedFiles);
          formData.set("intent", uploadFilesIntent);
          await fetcher.submit(formData, { method: "POST", action: actionPath });
       }

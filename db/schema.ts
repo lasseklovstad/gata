@@ -1,5 +1,15 @@
 import { relations } from "drizzle-orm";
-import { blob, customType, index, integer, numeric, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+   type AnySQLiteColumn,
+   blob,
+   customType,
+   index,
+   integer,
+   numeric,
+   primaryKey,
+   sqliteTable,
+   text,
+} from "drizzle-orm/sqlite-core";
 
 import type { RoleName } from "~/utils/roleUtils";
 
@@ -25,6 +35,10 @@ export const user = sqliteTable("gata_user", {
    name: text("name").notNull().unique(),
    picture: text("picture").notNull(),
    originalPicture: text("original_picture"),
+   /** Turns off notifications about the chat, except when someone tags the user */
+   chatUnsubscribed: integer("chat_unsubscribed", { mode: "boolean" }).default(false).notNull(),
+   /** The newest message in the chat the user has seen. Missing until they open the chat for the first time */
+   chatLastReadMessageId: integer("chat_last_read_message_id"),
 });
 
 export const externalUser = sqliteTable("external_user", {
@@ -387,6 +401,55 @@ export const eventMessagesRelations = relations(eventMessages, ({ one }) => ({
    message: one(messages, {
       fields: [eventMessages.messageId],
       references: [messages.id],
+   }),
+}));
+
+/** Messages in the chat, which don't belong to an event */
+export const chatMessages = sqliteTable("chat_messages", {
+   messageId: integer("message_id")
+      .primaryKey()
+      .references(() => messages.id, { onDelete: "cascade" }),
+   /** The message it quotes */
+   replyToId: integer("reply_to_id").references((): AnySQLiteColumn => chatMessages.messageId, {
+      onDelete: "set null",
+   }),
+});
+
+export const chatImages = sqliteTable(
+   "chat_images",
+   {
+      messageId: integer("message_id")
+         .notNull()
+         .references(() => chatMessages.messageId, { onDelete: "cascade" }),
+      cloudId: text("cloud_id")
+         .notNull()
+         .references(() => cloudinaryImage.cloudId, { onDelete: "cascade", onUpdate: "cascade" }),
+      /** The order they were picked in */
+      position: integer("position").notNull(),
+   },
+   (table) => [primaryKey({ columns: [table.messageId, table.cloudId] })]
+);
+
+export const chatMessagesRelations = relations(chatMessages, ({ one, many }) => ({
+   message: one(messages, {
+      fields: [chatMessages.messageId],
+      references: [messages.id],
+   }),
+   replyTo: one(chatMessages, {
+      fields: [chatMessages.replyToId],
+      references: [chatMessages.messageId],
+   }),
+   images: many(chatImages),
+}));
+
+export const chatImagesRelations = relations(chatImages, ({ one }) => ({
+   chatMessage: one(chatMessages, {
+      fields: [chatImages.messageId],
+      references: [chatMessages.messageId],
+   }),
+   image: one(cloudinaryImage, {
+      fields: [chatImages.cloudId],
+      references: [cloudinaryImage.cloudId],
    }),
 }));
 

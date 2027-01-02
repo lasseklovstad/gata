@@ -1,10 +1,10 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { ThumbsUp } from "lucide-react";
+import type { ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { Button } from "~/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import type { action } from "~/routes/event.$eventId._index/route";
 import { cn } from "~/utils";
 
 import { LikeIconMapping } from "./LikeIconMapping";
@@ -19,6 +19,11 @@ type Props = {
    className?: string;
    actionPath?: string;
    inline?: boolean;
+   icon?: ReactNode;
+   /** Used instead of a fetcher when an error must not replace the whole page */
+   onSubmit?: (body: FormData, method: "POST" | "DELETE") => void;
+   /** Used together with `onSubmit` */
+   isSubmitting?: boolean;
 };
 
 export const LikeButton = ({
@@ -31,19 +36,24 @@ export const LikeButton = ({
    className,
    actionPath,
    inline = false,
+   icon,
+   onSubmit,
+   isSubmitting = false,
 }: Props) => {
-   const fetcher = useFetcher<typeof action>();
+   const fetcher = useFetcher();
    // Not undefined, since the toggle group then remembers the last clicked type itself
    const selectedLikeType = likes.find((like) => like.userId === loggedInUserId)?.type ?? "";
 
    const submitLike = (type: string) => {
-      if (!type) {
-         void fetcher.submit(
-            { type: "thumbsUp", intent, [targetIdKey]: targetId },
-            { method: "DELETE", action: actionPath }
-         );
+      const method = type ? "POST" : "DELETE";
+      const body = new FormData();
+      body.set("type", type || "thumbsUp");
+      body.set("intent", intent);
+      body.set(targetIdKey, String(targetId));
+      if (onSubmit) {
+         onSubmit(body, method);
       } else {
-         void fetcher.submit({ type, intent, [targetIdKey]: targetId }, { method: "POST", action: actionPath });
+         void fetcher.submit(body, { method, action: actionPath });
       }
    };
 
@@ -80,9 +90,9 @@ export const LikeButton = ({
                variant={size === "normal" ? "outline-solid" : "ghost"}
                size={size === "normal" ? "sm" : "icon"}
                className="flex gap-1"
-               isLoading={fetcher.state !== "idle"}
+               isLoading={isSubmitting || fetcher.state !== "idle"}
             >
-               <ThumbsUp className={size === "normal" ? "size-6" : "size-4"} />
+               {icon ?? <ThumbsUp className={size === "normal" ? "size-6" : "size-4"} />}
                <span className={size === "normal" ? "" : "sr-only"}>Liker</span>
             </PopoverButton>
             <PopoverPanel

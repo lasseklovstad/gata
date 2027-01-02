@@ -1,6 +1,10 @@
 import { href } from "react-router";
+import type { z } from "zod";
 
 import type { loader } from "~/routes/api.sas-token";
+import type { uploadedFileSchema } from "~/routes/event.$eventId.images/uploadFilesAction";
+
+import { uploadNewBlob } from "./file.utils";
 
 export function getMediaDimensions(file: File): Promise<{ width: number; height: number } | null> {
    if (file.type.startsWith("image/")) {
@@ -41,11 +45,13 @@ export const fetchTokens = async ({
    eventId,
    reportId,
    userId,
+   chat,
    numberOfFiles,
 }: {
    eventId?: number;
    reportId?: string;
    userId?: string;
+   chat?: boolean;
    numberOfFiles: number;
 }) => {
    const searchParams = new URLSearchParams({ numberOfFiles: numberOfFiles.toString() });
@@ -58,6 +64,29 @@ export const fetchTokens = async ({
    if (userId) {
       searchParams.set("userId", userId);
    }
-   const response = await fetch(href("/api/sas-token") + "?" + searchParams.toString());
+   if (chat) {
+      searchParams.set("chat", "true");
+   }
+   // Without coverage the request can hang instead of failing
+   const signal = AbortSignal.timeout(10_000);
+   const response = await fetch(href("/api/sas-token") + "?" + searchParams.toString(), { signal });
    return (await response.json()) as unknown as Awaited<ReturnType<typeof loader>>;
+};
+
+export type UploadedFile = z.infer<typeof uploadedFileSchema>;
+
+type Token = Awaited<ReturnType<typeof fetchTokens>>[number];
+
+export const uploadMediaFile = async (file: File, token: Token): Promise<UploadedFile> => {
+   const dimensions = await getMediaDimensions(file);
+   return { ...(await uploadNewBlob(file, token)), ...dimensions, url: token.url };
+};
+
+/** Adds the files in the format of uploadedFileSchema */
+export const appendUploadedFiles = (formData: FormData, files: UploadedFile[]) => {
+   files.forEach((file, index) => {
+      for (const [key, value] of Object.entries(file)) {
+         formData.append(`files[${index}].${key}`, String(value));
+      }
+   });
 };

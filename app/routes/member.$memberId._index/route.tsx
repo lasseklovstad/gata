@@ -47,7 +47,7 @@ export const action = async ({ request, params: { memberId } }: Route.ActionArgs
          if (loggedInUser.id === memberId) {
             throw badRequest("Du kan ikke slette deg selv!");
          }
-         await deleteUser(memberId);
+         deleteUser(memberId);
          return redirect("/members");
       }
       case memberIntent.updateRole: {

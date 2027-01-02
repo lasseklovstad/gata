@@ -1,7 +1,16 @@
-import { and, count, desc, eq, inArray, isNull, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, ne, notExists, notInArray, or, sql } from "drizzle-orm";
 
 import { db } from "db/config.server";
-import { contingent, externalUser, pushSubscriptions, responsibilityYear, role, user, userRoles } from "db/schema";
+import {
+   contingent,
+   externalUser,
+   messages,
+   pushSubscriptions,
+   responsibilityYear,
+   role,
+   user,
+   userRoles,
+} from "db/schema";
 import type { LoginProfile } from "~/types/LoginProfile";
 import { normalizeEmail } from "~/utils/emailUtils";
 import { RoleName } from "~/utils/roleUtils";
@@ -91,8 +100,18 @@ export const findExternalUserForLogin = async (email: string) => {
    return linked.find(({ id, user }) => id === user?.primaryExternalUserId) ?? linked.at(0) ?? externalUsers.at(0);
 };
 
-export const deleteUser = async (userId: string) => {
-   await db.delete(user).where(eq(user.id, userId));
+export const getUserNames = async () => {
+   return (await db.select({ name: user.name }).from(user)).map(({ name }) => name);
+};
+
+export const deleteUser = (userId: string) => {
+   db.transaction((tx) => {
+      tx.delete(user).where(eq(user.id, userId)).run();
+      // Their messages are deleted too, and SQLite gives the highest ids to new messages, which nobody has read
+      const newest = tx.select({ id: messages.id }).from(messages).orderBy(desc(messages.id)).limit(1).get();
+      const newestId = newest?.id ?? 0;
+      tx.update(user).set({ chatLastReadMessageId: newestId }).where(gt(user.chatLastReadMessageId, newestId)).run();
+   });
 };
 
 export type ResponsibilityYear = Awaited<ReturnType<typeof getResponsibilityYears>>[number];

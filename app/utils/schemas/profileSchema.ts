@@ -9,4 +9,5 @@ export const profileSchema = zfd.formData({
    emailSubscription: zfd.checkbox(),
    memoryNotifications: zfd.checkbox(),
    pushSubscription: zfd.checkbox(),
+   chatSubscription: zfd.checkbox(),
 });

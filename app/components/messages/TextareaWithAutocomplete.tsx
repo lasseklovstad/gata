@@ -12,6 +12,10 @@ type Props = {
    value: string;
    setValue: Dispatch<React.SetStateAction<string>>;
    inputProps: Partial<ComponentProps<typeof Textarea>>;
+   /** Return true to not add a new line */
+   onEnter?: () => boolean;
+   /** Where to show the people to tag */
+   optionsPlacement?: "caret" | "above";
 };
 
 export const TextareaWithAutocomplete = ({
@@ -19,6 +23,8 @@ export const TextareaWithAutocomplete = ({
    usersWithSubscription,
    value,
    inputProps: { name, ...inputProps },
+   onEnter,
+   optionsPlacement = "caret",
 }: Props) => {
    const ref = useRef<HTMLInputElement>(null);
    const [searchValue, setSearchValue] = useState("");
@@ -26,6 +32,11 @@ export const TextareaWithAutocomplete = ({
    const [caretOffset, setCaretOffset] = useState<number | null>(null);
 
    const textarea = ref.current as unknown as HTMLTextAreaElement | null;
+
+   // The text can be removed from outside, e.g. when the message is sent
+   if (trigger && !value) {
+      setTrigger(null);
+   }
 
    const filteredPeople = trigger
       ? usersWithSubscription.filter((person) => {
@@ -39,12 +50,16 @@ export const TextareaWithAutocomplete = ({
       }
    }, [caretOffset]);
 
-   const caretCoordinates = textarea ? getCaretCoordinates(textarea, getTriggerOffset(textarea) + 1) : undefined;
-
-   const rect = textarea?.getBoundingClientRect();
+   // Measuring is slow, so not for every letter
+   const isShownAtCaret = optionsPlacement === "caret" && filteredPeople.length > 0;
+   const caretCoordinates =
+      textarea && isShownAtCaret ? getCaretCoordinates(textarea, getTriggerOffset(textarea) + 1) : undefined;
+   const rect = isShownAtCaret ? textarea?.getBoundingClientRect() : undefined;
    return (
       <>
          <Combobox
+            // Nobody stays selected, the name becomes part of the text
+            value={null}
             onChange={(option: User | undefined | null) => {
                if (!textarea || !option) return;
                const offset = getTriggerOffset(textarea);
@@ -59,14 +74,26 @@ export const TextareaWithAutocomplete = ({
                {...inputProps}
                as={Textarea}
                value={value}
+               // Headless ui writes this in the field when it closes. Without it the text disappears.
+               displayValue={() => value}
                ref={ref}
                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                     // Headless ui prevents this from happening
+                  if (e.key === "Escape") setTrigger(null);
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                  if (filteredPeople.length > 0) {
+                     // Replaced by the name of the selected person
                      setValue(value + "\n");
+                     return;
                   }
+                  e.preventDefault();
+                  if (!e.shiftKey && onEnter?.()) return;
+                  // Headless ui prevents the browser from adding the new line. Inserted as if it was typed, since React
+                  // doesn't notice that it's deleted again if the value is set directly.
+                  document.execCommand("insertText", false, "\n");
                }}
                onChange={(event) => {
+                  // The one from the render is null until the second render, and then the first input would be lost
+                  const textarea = ref.current as unknown as HTMLTextAreaElement | null;
                   if (!textarea) return;
                   const trigger = getTrigger(textarea);
                   const searchValue = getSearchValue(textarea);
@@ -91,12 +118,18 @@ export const TextareaWithAutocomplete = ({
             {filteredPeople.length > 0 ? (
                <ComboboxOptions
                   static
+                  // Otherwise the send button can't be used while the list is shown
+                  modal={false}
                   className="border bg-popover rounded"
-                  anchor={{
-                     to: "bottom start",
-                     gap: `${caretCoordinates && rect ? caretCoordinates.top + caretCoordinates.height - rect.height : 0}px`,
-                     offset: `${caretCoordinates?.left ?? 0}px`,
-                  }}
+                  anchor={
+                     optionsPlacement === "above"
+                        ? { to: "top start", gap: "8px" }
+                        : {
+                             to: "bottom start",
+                             gap: `${caretCoordinates && rect ? caretCoordinates.top + caretCoordinates.height - rect.height : 0}px`,
+                             offset: `${caretCoordinates?.left ?? 0}px`,
+                          }
+                  }
                >
                   {filteredPeople.map((person) => (
                      <ComboboxOption

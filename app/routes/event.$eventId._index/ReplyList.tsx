@@ -3,14 +3,14 @@ import { useState } from "react";
 
 import type { User } from "~/.server/db/user";
 import { AvatarUserButton } from "~/components/AvatarUser";
+import { LikeButton } from "~/components/messages/LikeButton";
+import { Likes } from "~/components/messages/Likes";
+import { Message } from "~/components/messages/Message";
 import { Button } from "~/components/ui/button";
 import { Typography } from "~/components/ui/typography";
 import { cn } from "~/utils";
 
 import type { Route } from "./+types/route";
-import { LikeButton } from "./LikeButton";
-import { Likes } from "./Likes";
-import { Message } from "./Message";
 
 type Props = {
    message: Route.ComponentProps["loaderData"]["messages"][number]["message"];

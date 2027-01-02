@@ -213,7 +213,7 @@ export const notifyParticipantsReplyToPost = async (
    );
 };
 
-const likeMapping = {
+export const likeMapping = {
    thumbsUp: "👍",
    thumbsDown: "👎",
    heart: "❤️",
