@@ -46,7 +46,6 @@ import { badRequest } from "./utils/responseUtils";
 import { isMember } from "./utils/roleUtils";
 import { profileSchema } from "./utils/schemas/profileSchema";
 import { useTheme, type Theme } from "./utils/theme";
-import { useOpenNotification } from "./utils/useOpenNotification";
 import { usePullToRefresh } from "./utils/usePullToRefresh";
 import { useRevalidateOnFocus } from "./utils/useRevalidateOnFocus";
 import { transformErrorResponse } from "./utils/validateUtils";
@@ -111,7 +110,6 @@ export function Layout({ children }: ComponentProps<never>) {
    const data = useLoaderData<typeof loader | null>();
    const theme = useTheme();
    usePullToRefresh();
-   useOpenNotification();
    return (
       <Document env={data?.ENV} theme={theme}>
          {children}
