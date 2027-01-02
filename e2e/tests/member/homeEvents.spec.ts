@@ -121,10 +121,10 @@ test("Should find past events in the archive", async ({ memberPage }) => {
    await expect(homePage.memberWelcomeTitle).toBeVisible();
 });
 
-test("Should open the photos of an event from the same day last year", async ({ memberPage }) => {
+test("Should open the photos of an event from the same day two years ago", async ({ memberPage }) => {
    const homePage = HomePage(memberPage);
-   const title = "Fjorårets julebord";
-   const startDate = formatDate(subYears(parseISO(getDateInNorway(new Date())), 1), "yyyy-MM-dd");
+   const title = "Julebordet for to år siden";
+   const startDate = formatDate(subYears(parseISO(getDateInNorway(new Date())), 2), "yyyy-MM-dd");
    const response = await memberPage.request.post("/home/new-event", {
       form: { title, startDate, visibility: "everyone" },
    });
@@ -141,7 +141,7 @@ test("Should open the photos of an event from the same day last year", async ({ 
    });
 
    await homePage.goto();
-   await expect(homePage.listMemories.getByRole("listitem")).toContainText(["1 år siden"]);
+   await expect(homePage.listMemories.getByRole("listitem")).toContainText(["2 år siden"]);
    await homePage.listMemories.getByRole("link", { name: title }).click();
    await expect(memberPage).toHaveURL(`${eventPath}/images`);
    await expect(EventPage(memberPage).mainHeading).toHaveText(title);

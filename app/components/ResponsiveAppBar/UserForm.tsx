@@ -88,8 +88,8 @@ export const UserForm = ({ user, crop, picture, setCrop, setPicture, setZoom, zo
                   <History /> Minner
                </FormLabel>
                <FormDescription>
-                  Få push notifikasjon om bilder fra arrangementer du deltok på samme dag tidligere år, høyst én gang i
-                  måneden
+                  Få push notifikasjon om bilder fra arrangementer du deltok på samme dag tidligere år, høyst to ganger
+                  i året
                </FormDescription>
             </div>
             <FormControl render={(props) => <Switch {...props} defaultChecked={user.memoryNotifications} />} />

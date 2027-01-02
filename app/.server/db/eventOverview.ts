@@ -132,13 +132,15 @@ export const getPastEvents = async (userId: string, today: string) => {
 };
 
 /**
- * Events with photos that started on this date in earlier years
+ * Events with photos that started on this date 2, 4, 6... years ago. Every second year, so nobody gets the same memories
+ * two years in a row.
  * @param today yyyy-MM-dd
  */
 export const isMemoryOn = (today: string) =>
    and(
       like(gataEvent.startDate, `%${today.slice(4)}`),
       lt(gataEvent.startDate, today),
+      sql`(${Number(today.slice(0, 4))} - cast(substr(${gataEvent.startDate}, 1, 4) as integer)) % 2 = 0`,
       exists(
          db
             .select({ cloudId: cloudinaryImage.cloudId })

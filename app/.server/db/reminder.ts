@@ -37,6 +37,8 @@ import { isMemoryOn, isVisibleTo } from "./eventOverview";
 
 const ANSWER_DAYS_AFTER_DATE_ANNOUNCED = [7, 14];
 const ANSWER_DAYS_BEFORE_EVENT = [14, 2];
+// At most two a year
+const MONTHS_BETWEEN_MEMORIES = 6;
 /** For the same event. Only matters if the date is changed. */
 const MAX_ANSWER_REMINDERS = 4;
 /** Counted from when members could first vote, or could vote again */
@@ -208,7 +210,7 @@ const findVoteReminders = (today: string) => {
       .map((row) => ({ type: "vote" as const, ...row }));
 };
 
-/** About events the member attended, at most one a month. If there are several memories today, it's about the most recent one. */
+/** About events the member attended, at least six months apart. If there are several memories today, it's about the most recent one. */
 const findMemoryReminders = (today: string) => {
    const memories = db
       .select({ ...eventColumns, startDate: sql<string>`${gataEvent.startDate}` })
@@ -229,7 +231,7 @@ const findMemoryReminders = (today: string) => {
                      and(
                         eq(reminder.type, "memory"),
                         eq(reminder.userId, user.id),
-                        gt(reminder.sentDate, toDateString(subMonths(parseISO(today), 1)))
+                        gt(reminder.sentDate, toDateString(subMonths(parseISO(today), MONTHS_BETWEEN_MEMORIES)))
                      )
                   )
             )

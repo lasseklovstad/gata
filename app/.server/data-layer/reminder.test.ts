@@ -528,36 +528,49 @@ describe("memories", () => {
 
    it("opens the photos of the event, and is about the most recent one if there are several", async () => {
       const kari = await createUser("kari");
-      await createMemory([kari], "2020-06-15", { title: "Sommerfest" });
-      const { eventId } = await createMemory([kari], "2023-06-15", { title: "Julebord" });
-      await createMemory([kari], "2021-06-15", { title: "Hyttetur" });
+      await createMemory([kari], "2018-06-15", { title: "Sommerfest" });
+      const { eventId } = await createMemory([kari], "2022-06-15", { title: "Julebord" });
+      await createMemory([kari], "2020-06-15", { title: "Hyttetur" });
 
       await sendDailyReminders(noon("2026-06-15"));
-      expect(pushes).toEqual([{ to: "kari", body: "3 år siden Julebord 📷", url: `/event/${eventId}/images` }]);
+      expect(pushes).toEqual([{ to: "kari", body: "4 år siden Julebord 📷", url: `/event/${eventId}/images` }]);
    });
 
    it("is only sent on the date the event started", async () => {
       const kari = await createUser("kari");
-      await createMemory([kari], "2023-06-15", { endDate: "2023-06-17" });
+      await createMemory([kari], "2022-06-15", { endDate: "2022-06-17" });
       expect(await sendOnDays("2026-06-10", 10)).toEqual({ "2026-06-15": ["kari"] });
    });
 
-   it("is sent at most once a month to each member", async () => {
+   it("is sent at least six months apart to each member", async () => {
       const kari = await createUser("kari");
       const ola = await createUser("ola");
-      for (const date of ["2020-06-15", "2021-06-16", "2022-07-01", "2023-07-14", "2024-07-15", "2025-07-16"]) {
+      for (const date of ["2020-06-15", "2022-06-16", "2020-12-14", "2022-12-15", "2024-12-16"]) {
          await createMemory([kari, ola], date);
       }
-      // Ola starts later, and has a month of their own
+      // Ola starts later, and has six months of their own
       await updateUser(ola, { memoryNotifications: false });
       expect(await sendOnDays("2026-06-01", 20)).toEqual({ "2026-06-15": ["kari"] });
       await updateUser(ola, { memoryNotifications: true });
-      expect(await sendOnDays("2026-06-21", 30)).toEqual({ "2026-07-01": ["ola"], "2026-07-15": ["kari"] });
+      expect(await sendOnDays("2026-06-21", 180)).toEqual({ "2026-12-14": ["ola"], "2026-12-15": ["kari"] });
    });
 
-   it("is sent later the same day if the push service was down, without using up the month", async () => {
+   it("is not about the same event two years in a row, or an event from last year", async () => {
       const kari = await createUser("kari");
-      await createMemory([kari], "2023-06-15");
+      const first = await createMemory([kari], "2024-06-15");
+      const second = await createMemory([kari], "2025-06-15");
+
+      for (const year of [2025, 2026, 2027, 2028]) {
+         await sendDailyReminders(noon(`${year}-06-15`));
+      }
+      expect(pushes.map((push) => push.url)).toEqual(
+         [first, second, first].map(({ eventId }) => `/event/${eventId}/images`)
+      );
+   });
+
+   it("is sent later the same day if the push service was down, without using up the limit", async () => {
+      const kari = await createUser("kari");
+      await createMemory([kari], "2022-06-15");
       server.use(http.post(PUSH_URL, () => new HttpResponse(null, { status: 503 }), { once: true }));
 
       await expect(sendDailyReminders(noon("2026-06-15"), [])).rejects.toThrow("1 reminders could not be sent");
@@ -568,7 +581,7 @@ describe("memories", () => {
 
    it("can be turned off without turning off other reminders", async () => {
       const kari = await createUser("kari");
-      await createMemory([kari], "2023-06-15");
+      await createMemory([kari], "2022-06-15");
       const tomorrow = await createEvent(kari, { startDate: "2026-06-16" });
       await updateIsUserParticipating(tomorrow, kari, true, null);
       await updateUser(kari, { memoryNotifications: false });
@@ -581,7 +594,7 @@ describe("memories", () => {
       const kari = await createUser("kari");
       const ola = await createUser("ola");
       await createUser("ingrid");
-      const { eventId } = await createMemory([kari], "2023-06-15");
+      const { eventId } = await createMemory([kari], "2022-06-15");
       await updateIsUserParticipating(eventId, ola, false, null);
 
       await sendDailyReminders(noon("2026-06-15"));
@@ -591,13 +604,13 @@ describe("memories", () => {
    it("leaves out events that are deleted, hidden, without photos or turned off by the member", async () => {
       const kari = await createUser("kari");
       const ola = await createUser("ola");
-      const deleted = await createMemory([kari, ola], "2025-06-15");
+      const deleted = await createMemory([kari, ola], "2024-06-15");
       await deleteEvent(deleted.eventId);
-      const withDeletedPhoto = await createMemory([kari, ola], "2024-06-15");
+      const withDeletedPhoto = await createMemory([kari, ola], "2022-06-15");
       await deleteEventCloudinaryImage(withDeletedPhoto.cloudId);
-      await createMemory([kari, ola], "2023-06-15", {}, "video/mp4");
-      const hidden = await createMemory([kari, ola], "2022-06-15", { visibility: "event-organizers" });
-      const turnedOff = await createMemory([kari, ola], "2021-06-15");
+      await createMemory([kari, ola], "2020-06-15", {}, "video/mp4");
+      const hidden = await createMemory([kari, ola], "2018-06-15", { visibility: "event-organizers" });
+      const turnedOff = await createMemory([kari, ola], "2016-06-15");
       await updateIsUserUnsubscribed(turnedOff.eventId, ola, true);
 
       await sendDailyReminders(noon("2026-06-15"));
